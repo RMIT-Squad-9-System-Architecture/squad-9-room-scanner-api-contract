@@ -1,0 +1,198 @@
+# Ratings and reviews (provided by CP)
+
+Status: **Provided** by CP.
+
+CP owns reviews and calculates every rating statistic. A review is about an accommodation provider as a whole, not about a room; Room is only a rating subcategory (CP section 2.6, PP section 2.7). PP shows CP's results and must not recalculate them (PP-RATING-S01, PP-RATING-M01). Statistics are returned on request, and nothing is pushed when a review changes (PP-RATING-U02).
+
+| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | Requirements |
+|---|---|---|---|---|
+| CP-API-01 | Rating statistics of one provider | `GET {CP}/providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | CP-RATING-M03, CP-RATING-U01, PP-RATING-S01, PP-RATING-M01, PP-RATING-U01 |
+| CP-API-02 | Rating summaries of many providers | `GET {CP}/rating-summaries` | `rs.rating.summaries.request` and `.response` | PP-SEARCH-S02, PP-EVENT-S02 |
+| CP-API-03 | Reviews of one provider | `GET {CP}/providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | PP-RATING-S01 |
+
+## Calculation rules
+
+These rules define every number CP returns.
+
+- Only active reviews count. A deleted review is moved to the archive and left out of every statistic (CP-RATING-S04).
+- `overall` uses the Overall score that the customer enters on its own, from 1 to 5. It is not derived from the subcategory scores (CP-RATING-S02).
+- `average` is the arithmetic mean rounded to one decimal, and null when the count is 0.
+- `starCounts` gives the number of reviews for each score, with the keys `"1"` to `"5"`.
+- Each subcategory has three star groups (1 to 2, 3, and 4 to 5 stars) with two preset feedback options per group (CP-RATING-M02). A customer may select zero, one or both options of the group that matches the score.
+- The `percentage` of an option is `selectedCount / groupReviewCount × 100`, rounded to one decimal. `groupReviewCount` is the number of active reviews whose score in that subcategory falls in the option's star group, including reviews that selected no option. The two percentages of a group therefore do not have to add up to 100. When `groupReviewCount` is 0, `percentage` is null.
+- `ratedCount` of a subcategory counts the reviews that have a score for it. Reviews written before subcategories existed have none.
+- Editing a review changes the results of later requests.
+- A provider without reviews returns counts of 0 and null averages. CP does not check whether the provider exists.
+
+## CP-API-01 Rating statistics of one provider
+
+Returns the Overall statistics (Simplex) and, with `scope` `FULL`, the subcategory statistics and preset-option counts (Medium).
+
+**REST**: `GET {CP}/providers/{providerId}/rating-statistics?scope=FULL`
+
+| Parameter | In | Type | Required | Rule |
+|---|---|---|---|---|
+| `providerId` | path | string (UUID) | yes | PP provider ID |
+| `scope` | query | `OVERALL` or `FULL` | no | Default `FULL` |
+
+**Kafka**: PP sends `RatingStatisticsRequest` on `rs.rating.statistics.request` with `replyTo` set to `rs.rating.statistics.response`. CP answers with `RatingStatistics` under the same `correlationId`.
+
+`RatingStatisticsRequest`
+
+| Field | Type | Required | Rule |
+|---|---|---|---|
+| `providerId` | string (UUID) | yes | |
+| `scope` | `OVERALL` or `FULL` | no | Default `FULL` |
+
+Response `RatingStatistics` (REST 200 body and Kafka payload)
+
+| Field | Type | Rule |
+|---|---|---|
+| `providerId` | string (UUID) | |
+| `calculatedAt` | timestamp | |
+| `overall.average` | number or null | |
+| `overall.reviewCount` | integer | |
+| `overall.starCounts` | object, keys `"1"` to `"5"`, integer values | |
+| `subcategories` | array or null | Null when `scope` is `OVERALL` |
+| `subcategories[].subcategory` | RatingSubcategory | |
+| `subcategories[].average` | number or null | |
+| `subcategories[].ratedCount` | integer | |
+| `subcategories[].starCounts` | object | Same shape as `overall.starCounts` |
+| `subcategories[].presetOptions` | array | Six options, two per star group |
+| `presetOptions[].optionId` | string | Stable ID |
+| `presetOptions[].starGroup` | StarGroup | |
+| `presetOptions[].label` | string | Text shown to customers |
+| `presetOptions[].selectedCount` | integer | |
+| `presetOptions[].groupReviewCount` | integer | |
+| `presetOptions[].percentage` | number or null | |
+
+Example. FRIENDLINESS and ROOM have the same shape as SERVICE and are left out to keep it short. The labels other than the two from the SRS are examples; CP publishes the final option list before Milestone 2.
+
+```json
+{
+  "providerId": "0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40",
+  "calculatedAt": "2026-11-19T08:30:00Z",
+  "overall": {
+    "average": 4.4,
+    "reviewCount": 128,
+    "starCounts": { "1": 2, "2": 5, "3": 10, "4": 40, "5": 71 }
+  },
+  "subcategories": [
+    {
+      "subcategory": "SERVICE",
+      "average": 4.2,
+      "ratedCount": 120,
+      "starCounts": { "1": 3, "2": 6, "3": 11, "4": 45, "5": 55 },
+      "presetOptions": [
+        { "optionId": "SERVICE_4_5_A", "starGroup": "STARS_4_5", "label": "The food is delicious", "selectedCount": 60, "groupReviewCount": 100, "percentage": 60.0 },
+        { "optionId": "SERVICE_4_5_B", "starGroup": "STARS_4_5", "label": "The services are highly convenient and efficient", "selectedCount": 45, "groupReviewCount": 100, "percentage": 45.0 },
+        { "optionId": "SERVICE_3_A", "starGroup": "STARS_3", "label": "Service was acceptable", "selectedCount": 4, "groupReviewCount": 11, "percentage": 36.4 },
+        { "optionId": "SERVICE_3_B", "starGroup": "STARS_3", "label": "Staff were slow at busy times", "selectedCount": 3, "groupReviewCount": 11, "percentage": 27.3 },
+        { "optionId": "SERVICE_1_2_A", "starGroup": "STARS_1_2", "label": "Requests were ignored", "selectedCount": 5, "groupReviewCount": 9, "percentage": 55.6 },
+        { "optionId": "SERVICE_1_2_B", "starGroup": "STARS_1_2", "label": "Check-in took too long", "selectedCount": 2, "groupReviewCount": 9, "percentage": 22.2 }
+      ]
+    }
+  ]
+}
+```
+
+Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `INVALID_SCOPE` | 400 | `scope` is not `OVERALL` or `FULL` |
+
+## CP-API-02 Rating summaries of many providers
+
+Lets PP show ratings in search results (PP-SEARCH-S02) and rank providers for event suggestions (PP-EVENT-S02) without one request per provider. PP may cache the result for up to 10 minutes.
+
+**REST**: `GET {CP}/rating-summaries?providerIds={id},{id}`
+
+| Parameter | In | Type | Required | Rule |
+|---|---|---|---|---|
+| `providerIds` | query | list of UUID | yes | 1 to 100 IDs |
+
+**Kafka**: `RatingSummariesRequest` on `rs.rating.summaries.request`, answered with `RatingSummaries` on `rs.rating.summaries.response`.
+
+`RatingSummariesRequest`
+
+| Field | Type | Required | Rule |
+|---|---|---|---|
+| `providerIds` | array of UUID | yes | 1 to 100 IDs |
+
+Response `RatingSummaries`
+
+| Field | Type | Rule |
+|---|---|---|
+| `items` | array | One entry per requested ID, in request order |
+| `items[].providerId` | string (UUID) | |
+| `items[].overallAverage` | number or null | |
+| `items[].reviewCount` | integer | |
+| `items[].asOf` | timestamp | |
+
+```json
+{
+  "items": [
+    { "providerId": "5a1e9c3d-2b7f-4d6a-8e0c-1f4b6d9a2c71", "overallAverage": 4.6, "reviewCount": 310, "asOf": "2026-11-19T08:00:00Z" },
+    { "providerId": "9d2c6b1a-4e8f-4a3b-b7d5-0c9e2f6a1b83", "overallAverage": null, "reviewCount": 0, "asOf": "2026-11-19T08:00:00Z" }
+  ]
+}
+```
+
+Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `TOO_MANY_IDS` | 400 | More than 100 IDs |
+
+## CP-API-03 Reviews of one provider
+
+Gives PP the comments to show next to the statistics (PP-RATING-S01), newest first. The reviewer is identified only by a display name.
+
+**REST**: `GET {CP}/providers/{providerId}/reviews?limit=20&cursor={cursor}`
+
+| Parameter | In | Type | Required | Rule |
+|---|---|---|---|---|
+| `providerId` | path | string (UUID) | yes | |
+| `limit`, `cursor` | query | | no | Pagination, see conventions |
+
+**Kafka**: `ReviewsRequest` on `rs.rating.reviews.request`, answered with `ReviewPage` on `rs.rating.reviews.response`.
+
+`ReviewsRequest`
+
+| Field | Type | Required | Rule |
+|---|---|---|---|
+| `providerId` | string (UUID) | yes | |
+| `limit` | integer | no | 1 to 50, default 20 |
+| `cursor` | string | no | |
+
+Response `ReviewPage`
+
+| Field | Type | Rule |
+|---|---|---|
+| `items[].reviewId` | string (UUID) | |
+| `items[].overall` | integer | 1 to 5 |
+| `items[].subcategoryScores` | object or null | Keys are RatingSubcategory values, values are integers from 1 to 5 |
+| `items[].selectedOptionIds` | array of string | Preset options the customer selected |
+| `items[].comment` | string or null | Up to 1,000 words (CP-RATING-S03) |
+| `items[].reviewerName` | string | First name and the initial of the last name |
+| `items[].createdAt`, `items[].updatedAt` | timestamp | |
+| `nextCursor` | string or null | |
+
+```json
+{
+  "items": [
+    {
+      "reviewId": "5e2a8c4f-9b1d-4e7a-b3c6-8f0d2a5e9c17",
+      "overall": 5,
+      "subcategoryScores": { "SERVICE": 5, "FRIENDLINESS": 5, "ROOM": 4 },
+      "selectedOptionIds": ["SERVICE_4_5_A"],
+      "comment": "Great stay. Clean rooms, friendly staff and a convenient location by the river.",
+      "reviewerName": "Linh N.",
+      "createdAt": "2026-12-25T10:12:00Z",
+      "updatedAt": "2026-12-25T10:12:00Z"
+    }
+  ],
+  "nextCursor": "eyJvZmZzZXQiOjIwfQ"
+}
+```
