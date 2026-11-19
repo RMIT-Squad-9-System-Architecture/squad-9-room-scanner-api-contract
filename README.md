@@ -77,16 +77,16 @@ Details are in [cp-expected/01-search-catalogue.md](cp-expected/01-search-catalo
 
 ## Members
 
-| Full name | GitHub username | Team |
-|---|---|---|
-| Lam Dao Duc | ddl0620 | Customer Portal |
-| Quan Le Dam | damquan1001 | Customer Portal |
-| Dat Tran Van | trandat1305 | Customer Portal |
-| Bach Nguyen | bnt-R | Customer Portal |
-| Ngoc Duong Bao | ngocbduong | Customer Portal |
-| Bach Luong Chi | lbibi1805-dot | Provider Portal |
-| Hai Tran Dinh | hai0w0 | Provider Portal |
-| Neko Tran | Nekoishere | Provider Portal |
+| Full name | GitHub username | Team | Portal |
+|---|---|---|---|
+| Bach Luong Chi | lbibi1805-dot | Team 1 | Provider Portal |
+| Hai Tran Dinh | hai0w0 | Team 1 | Provider Portal |
+| Neko Tran | Nekoishere | Team 1 | Provider Portal |
+| Dat Tran Van | trandat1305 | Team 2 | Customer Portal |
+| Bach Nguyen | bnt-R | Team 2 | Customer Portal |
+| Quan Le Dam | damquan1001 | Team 2 | Customer Portal |
+| Lam Dao Duc | ddl0620 | Team 2 | Customer Portal |
+| Ngoc Duong Bao | ngocbduong | Team 2 | Customer Portal |
 
 ## Changelog
 
