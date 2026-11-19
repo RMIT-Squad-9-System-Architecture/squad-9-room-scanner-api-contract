@@ -1,0 +1,112 @@
+# Event suggestions (expected from PP)
+
+Status: **Expected**. CP wrote this from the consumer side. It becomes part of the contract once it is matched with the APIs that PP provides.
+
+When a Premium customer favorites a regional event, PP suggests the two most highly rated providers in the event's city. CP owns events, favorites and their display, and PP does not take over event administration (PP-EVENT-S01).
+
+| ID | Level | Transport | Requirements |
+|---|---|---|---|
+| EXP-PP-11 | Simplex | CP calls `POST {PP}/event-suggestions` and PP answers in the REST response | PP-EVENT-S02 |
+| EXP-PP-11 | Medium | CP calls `POST {PP}/event-suggestions`, PP answers `202 Accepted` and then sends the result as a WebSocket message | PP-EVENT-M01, CP-EVENT-M02, CP-EVENT-M03 |
+| EXP-PP-11 | Ultimo | CP publishes `EventFavorite` on `rs.event.favorite`, and PP publishes `EventSuggestion` on `rs.event.notification` at the agreed time | PP-EVENT-U01, PP-EVENT-U02, CP-EVENT-U01, CP-EVENT-U03 |
+
+## Request
+
+The body of `POST {PP}/event-suggestions` is the `EventFavorite` object of [CP-API-05](../cp-provided/03-regional-event-topics.md) without `action`. The header `Idempotency-Key` is the `favoriteId`.
+
+## `EventSuggestion`
+
+The Simplex 200 body, the Medium WebSocket message and the Ultimo payload all have this shape.
+
+| Field | Type | Rule |
+|---|---|---|
+| `favoriteId` | string (UUID) | Copied from the request |
+| `event.eventId` | string (UUID) | Copied from the request |
+| `event.name` | string | Copied from the request |
+| `event.city` | CityRef | Copied from the request |
+| `event.startDate`, `event.endDate` | date | Copied from the request |
+| `providers` | SuggestedProvider[] | 0 to 2 items, best first |
+| `searchLink` | string (URL) | Copied from the request |
+| `generatedAt` | timestamp | |
+
+`SuggestedProvider` (PP-EVENT-S02, CP-EVENT-M02)
+
+| Field | Type | Rule |
+|---|---|---|
+| `providerId` | string (UUID) | |
+| `providerName` | string | Accommodation provider's name |
+| `branchName` | string | Name of the property in the event city |
+| `category` | ProviderCategory | Provider type |
+| `logoUrl` | string (URL) or null | |
+| `pricePerNight` | Money | Lowest price per night among its available rooms in the city |
+| `overallRating` | number or null | Taken from CP-API-02 |
+
+Ranking: highest `overallRating` first, then the larger review count, then provider name from A to Z. Providers without reviews come after rated ones. Only providers with available rooms in the event city are suggested (CP-EVENT-U01).
+
+```json
+{
+  "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84",
+  "event": {
+    "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
+    "name": "Hung King's Temple Festival",
+    "city": { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+    "startDate": "2027-04-12",
+    "endDate": "2027-04-12"
+  },
+  "providers": [
+    {
+      "providerId": "3e9a1c5d-7f2b-4d8e-a6c4-1b5d9f3a7e20",
+      "providerName": "Lotus Garden Hospitality",
+      "branchName": "Lotus Garden Viet Tri",
+      "category": "HOTEL",
+      "logoUrl": "https://pp.roomscanner.example/media/providers/3e9a1c5d/logo.webp",
+      "pricePerNight": { "currency": "USD", "value": "32.00" },
+      "overallRating": 4.7
+    },
+    {
+      "providerId": "7b2f6d1a-9e4c-4a3b-8d7f-2c6e0a4b9d15",
+      "providerName": "Hill View Homestay",
+      "branchName": "Hill View Homestay Viet Tri",
+      "category": "HOMESTAY",
+      "logoUrl": null,
+      "pricePerNight": { "currency": "USD", "value": "18.00" },
+      "overallRating": 4.5
+    }
+  ],
+  "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-VTR",
+  "generatedAt": "2027-02-10T17:00:00Z"
+}
+```
+
+Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `UNKNOWN_CITY` | 400 | `event.city.cityCode` is not in EXP-PP-01 |
+| `EVENT_ENDED` | 422 | `event.endDate` is in the past |
+
+## Medium: WebSocket message
+
+PP exposes STOMP over WebSocket at `{PP_GATEWAY_URL}/ws/partner`. The CP backend connects with `X-Partner-Id` and `X-Api-Key` in the STOMP `CONNECT` headers and subscribes to `/topic/partner/event-suggestions`. Each message body is one `EventSuggestion`. CP matches it to the request by `favoriteId` and pushes it to the customer's browser (CP-EVENT-M03).
+
+The REST answer at Medium is `202 Accepted` with this body:
+
+```json
+{ "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84", "status": "ACCEPTED" }
+```
+
+## Ultimo: publication time (CP-EVENT-U03, PP-EVENT-U02)
+
+PP stores each `ADDED` favorite and publishes its `EventSuggestion` on `rs.event.notification`:
+
+- **immediately**, when the favorite is made on or after `startDate` minus 60 days and the event has not ended;
+- **at 00:00 on `startDate` minus 60 days**, in the time zone of the event city, when the favorite is made earlier.
+
+A `REMOVED` message cancels a notification that has not been published. A new `ADDED` message for the same `favoriteId` with changed dates recomputes the time when nothing has been published yet. PP never publishes two notifications for one favorite.
+
+Two months are counted as 60 days, which matches the example in the Customer Portal SRS (CP-EVENT-U03):
+
+| Customer | Event start | Favorited on | Window opens | Published |
+|---|---|---|---|---|
+| Tim | 2027-04-12 | 2027-02-15 | 2027-02-11 | Immediately, on 2027-02-15 |
+| Andy | 2027-04-12 | 2026-12-12 | 2027-02-11 | 2027-02-11 00:00 Asia/Ho_Chi_Minh (2027-02-10T17:00:00Z) |
