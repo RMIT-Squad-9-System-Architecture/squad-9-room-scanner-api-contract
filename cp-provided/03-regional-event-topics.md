@@ -13,18 +13,18 @@ CP owns regional events and event favorites. At Ultimo CP creates both event top
 
 Payload on `rs.event.favorite`. The envelope `correlationId` is the `favoriteId`.
 
-| Field | Type | Required | Rule |
-|---|---|---|---|
-| `favoriteId` | string (UUID) | yes | CP favorite record. PP treats it as an opaque ID, so no customer identity crosses the boundary |
-| `action` | `ADDED` or `REMOVED` | yes | `REMOVED` cancels a notification that PP has not published yet |
-| `event.eventId` | string (UUID) | yes | |
-| `event.name` | string | yes | |
-| `event.summary` | string | yes | Up to 300 characters |
-| `event.city` | CityRef | yes | `cityCode` taken from EXP-PP-01 |
-| `event.startDate` | date | yes | Local date in `event.city.timeZone` |
-| `event.endDate` | date | yes | Not before `startDate` |
-| `favoritedAt` | timestamp | yes | |
-| `searchLink` | string (URL) | yes | CP page listing every provider in the event city, in the form `{CP_FRONTEND_URL}/search?cityCode={cityCode}` (CP-EVENT-M03) |
+| Field             | Type                 | Required | Rule                                                                                                                        |
+| ----------------- | -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `favoriteId`      | string (UUID)        | yes      | CP favorite record. PP treats it as an opaque ID, so no customer identity crosses the boundary                              |
+| `action`          | `ADDED` or `REMOVED` | yes      | `REMOVED` cancels a notification that PP has not published yet                                                              |
+| `event.eventId`   | string (UUID)        | yes      |                                                                                                                             |
+| `event.name`      | string               | yes      |                                                                                                                             |
+| `event.summary`   | string               | yes      | Up to 300 characters                                                                                                        |
+| `event.city`      | CityRef              | yes      | `cityCode` taken from EXP-PP-01                                                                                             |
+| `event.startDate` | date                 | yes      | Local date in `event.city.timeZone`                                                                                         |
+| `event.endDate`   | date                 | yes      | Not before `startDate`                                                                                                      |
+| `favoritedAt`     | timestamp            | yes      |                                                                                                                             |
+| `searchLink`      | string (URL)         | yes      | CP page listing every provider in the event city, in the form `{CP_FRONTEND_URL}/search?cityCode={cityCode}` (CP-EVENT-M03) |
 
 Only active Premium customers can favorite, and only events that have not ended (CP-EVENT-M01). When CP changes the `startDate` or `endDate` of an event, it sends `ADDED` again for every favorite of that event with the new dates, and PP replaces its record by `favoriteId`. Other event edits are not sent and never change the publication time.
 

@@ -4,7 +4,7 @@ API contract between the two subsystems of the RoomScanner squad: **Customer Por
 
 | Item | Value |
 |---|---|
-| Version | 0.1.0 (draft) |
+| Version | 0.2.0 (draft, PP side added, awaiting CP review) |
 | Milestone | Milestone 1, due 2026-12-04 18:00 |
 | Contract due | 2026-11-20 18:00 (TW-S06: Friday of week N-2) |
 | Next version due | 2027-01-01 18:00, for Milestone 2 |
@@ -19,43 +19,87 @@ Each team writes two kinds of documents.
 
 | Path | Content | Written by | Status |
 |---|---|---|---|
-| [00-conventions.md](00-conventions.md) | Base URLs, authentication, data formats, pagination, errors, idempotency, Kafka envelope and retry | CP | Proposed, needs PP agreement |
-| [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP | Proposed, needs PP agreement |
-| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP | Proposed, needs PP agreement |
-| [cp-provided/](cp-provided/) | APIs CP provides to PP | CP | Draft |
-| [cp-expected/](cp-expected/) | APIs CP expects from PP | CP | Expected, to be matched |
-| `pp-provided/` | APIs PP provides to CP | PP | Not started |
-| `pp-expected/` | APIs PP expects from CP | PP | Not started |
+| [00-conventions.md](00-conventions.md) | Base URLs, authentication, data formats, pagination, errors, idempotency, Kafka envelope and retry | CP | Agreed by PP |
+| [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP, PP additions | Agreed by PP; PP additions need CP agreement |
+| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP, PP additions | Agreed by PP; PP additions need CP agreement |
+| [03-quality-attributes.md](03-quality-attributes.md) | How the contract supports maintainability, scalability, performance, security, resilience and extensibility; partner rate limits | PP | Proposed, needs CP agreement |
+| [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md) | PP's review items on version 0.1.0 and the full-marks checklist | PP | For CP to answer |
+| [cp-provided/](cp-provided/) | APIs CP provides to PP | CP | Draft, matched by PP |
+| [cp-expected/](cp-expected/) | APIs CP expects from PP | CP | Matched or changed, see below |
+| [pp-provided/](pp-provided/) | APIs PP provides to CP | PP | Provided |
+| [pp-expected/](pp-expected/) | APIs PP expects from CP | PP | Expected, matched against cp-provided |
 
 Each API lists its transport per level, a short description, request and response fields with their types (TW-M01), an example JSON object (TW-U04), its errors, and the SRS requirements it serves. Paths are relative to the base URLs in [00-conventions.md](00-conventions.md).
 
 ## APIs provided by CP
 
+| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | Document | Matched by |
+|---|---|---|---|---|---|
+| CP-API-01 | Rating statistics of one provider | `GET /providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-01, Matched |
+| CP-API-02 | Rating summaries of many providers | `GET /rating-summaries` | `rs.rating.summaries.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-02, Matched |
+| CP-API-03 | Reviews of one provider | `GET /providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-03, Matched |
+| CP-API-04 | Booking outcome receiver | `POST /booking-outcomes` | `rs.booking.outcome` | [02-booking-outcomes.md](cp-provided/02-booking-outcomes.md) | EXP-CP-04, Matched (optional field proposed, R-07) |
+| CP-API-05 | Event favorite messages and event topics | Body of PP-API-12 | `rs.event.favorite`, `rs.event.notification` | [03-regional-event-topics.md](cp-provided/03-regional-event-topics.md) | EXP-CP-05, Matched |
+
+## APIs provided by PP
+
 | ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | Document |
 |---|---|---|---|---|
-| CP-API-01 | Rating statistics of one provider | `GET /providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) |
-| CP-API-02 | Rating summaries of many providers | `GET /rating-summaries` | `rs.rating.summaries.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) |
-| CP-API-03 | Reviews of one provider | `GET /providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) |
-| CP-API-04 | Booking outcome receiver | `POST /booking-outcomes` | `rs.booking.outcome` | [02-booking-outcomes.md](cp-provided/02-booking-outcomes.md) |
-| CP-API-05 | Event favorite messages and event topics | Body of EXP-PP-11 | `rs.event.favorite`, `rs.event.notification` | [03-regional-event-topics.md](cp-provided/03-regional-event-topics.md) |
+| PP-API-01 | Supported cities | `GET /locations/cities` | REST only | [01-search-catalogue.md](pp-provided/01-search-catalogue.md) |
+| PP-API-02 | Provider search (substring and full-text, lazy loading) | `GET /providers` | `rs.search.providers.request` and `.response` | [01-search-catalogue.md](pp-provided/01-search-catalogue.md) |
+| PP-API-03 | Provider details | `GET /providers/{providerId}` | `rs.search.providers.request` with `providerId` | [01-search-catalogue.md](pp-provided/01-search-catalogue.md) |
+| PP-API-04 | Room listings of a provider | `GET /providers/{providerId}/rooms` | `rs.search.rooms.request` and `.response` | [01-search-catalogue.md](pp-provided/01-search-catalogue.md) |
+| PP-API-05 | Room details | `GET /rooms/{roomId}` | `rs.search.rooms.request` with `roomId` | [01-search-catalogue.md](pp-provided/01-search-catalogue.md) |
+| PP-API-06 | Price quote with Premium discount | `POST /bookings/quotes` | `rs.booking.quote.request` and `.response` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
+| PP-API-07 | Create booking | `POST /bookings` | `rs.booking.create.request` and `.response` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
+| PP-API-08 | Customer cancellation | `POST /bookings/{bookingId}/cancellation` | `rs.booking.cancel.request` and `.response` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
+| PP-API-09 | Booking status | `GET /bookings/{bookingId}` | REST only | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
+| PP-API-10 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
+| PP-API-11 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
+| PP-API-12 | Event suggestions | `POST /event-suggestions`; Medium reply by WebSocket | PP publishes `rs.event.notification` | [03-event-suggestions.md](pp-provided/03-event-suggestions.md) |
+| PP-API-13 | Partner-platform rooms through the shared PMS (Ultimo proposal) | Same APIs, schema version 2 | Same topics, envelope version 2 | [04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md) |
 
 ## APIs expected from PP
 
+Statuses are PP's proposal and become final when a CP reviewer approves the pull request.
+
 | ID | Expected API | REST (Simplex, Medium) | Kafka (Ultimo) | Matching PP API | Status |
 |---|---|---|---|---|---|
-| EXP-PP-01 | Supported cities | `GET /locations/cities` | REST only | | Pending |
-| EXP-PP-02 | Provider search | `GET /providers` | `rs.search.providers.request` and `.response` | | Pending |
-| EXP-PP-03 | Room listings of a provider | `GET /providers/{providerId}/rooms` | `rs.search.rooms.request` and `.response` | | Pending |
-| EXP-PP-04 | Room details | `GET /rooms/{roomId}` | `rs.search.rooms.request` with `roomId` | | Pending |
-| EXP-PP-05 | Price quote with Premium discount | `POST /bookings/quotes` | `rs.booking.quote.request` and `.response` | | Pending |
-| EXP-PP-06 | Create booking | `POST /bookings` | `rs.booking.create.request` and `.response` | | Pending |
-| EXP-PP-07 | Customer cancellation | `POST /bookings/{bookingId}/cancellation` | `rs.booking.cancel.request` and `.response` | | Pending |
-| EXP-PP-08 | Booking status | `GET /bookings/{bookingId}` | REST only | | Pending |
-| EXP-PP-09 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | | Pending |
-| EXP-PP-10 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | | Pending |
-| EXP-PP-11 | Event suggestions | `POST /event-suggestions`, Medium reply by WebSocket | PP publishes `rs.event.notification` | | Pending |
+| EXP-PP-01 | Supported cities | `GET /locations/cities` | REST only | PP-API-01 | Changed: `cityCode` format rule (R-04) |
+| EXP-PP-02 | Provider search | `GET /providers` | `rs.search.providers.request` and `.response` | PP-API-02 | Matched, plus `matchScore` |
+| EXP-PP-03 | Room listings of a provider | `GET /providers/{providerId}/rooms` | `rs.search.rooms.request` and `.response` | PP-API-04 | Matched, plus `maxGuests` |
+| EXP-PP-04 | Room details | `GET /rooms/{roomId}` | `rs.search.rooms.request` with `roomId` | PP-API-05 | Matched |
+| EXP-PP-05 | Price quote with Premium discount | `POST /bookings/quotes` | `rs.booking.quote.request` and `.response` | PP-API-06 | Matched |
+| EXP-PP-06 | Create booking | `POST /bookings` | `rs.booking.create.request` and `.response` | PP-API-07 | Changed: `payment.capturedAt`, `payment.payoutReceiver` (R-01, R-02) |
+| EXP-PP-07 | Customer cancellation | `POST /bookings/{bookingId}/cancellation` | `rs.booking.cancel.request` and `.response` | PP-API-08 | Changed: repeat is idempotent (R-06) |
+| EXP-PP-08 | Booking status | `GET /bookings/{bookingId}` | REST only | PP-API-09 | Matched |
+| EXP-PP-09 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | PP-API-10 | Matched |
+| EXP-PP-10 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | PP-API-11 | Matched |
+| EXP-PP-11 | Event suggestions | `POST /event-suggestions`, Medium reply by WebSocket | PP publishes `rs.event.notification` | PP-API-12 | Matched, plus fields (R-08) |
 
-Details are in [cp-expected/01-search-catalogue.md](cp-expected/01-search-catalogue.md), [cp-expected/02-booking-payment.md](cp-expected/02-booking-payment.md) and [cp-expected/03-event-suggestions.md](cp-expected/03-event-suggestions.md).
+## APIs expected from CP
+
+| ID | Expected API | Matching CP API | Status | Document |
+|---|---|---|---|---|
+| EXP-CP-01 | Rating statistics of one provider | CP-API-01 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
+| EXP-CP-02 | Rating summaries of many providers | CP-API-02 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
+| EXP-CP-03 | Reviews of one provider | CP-API-03 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
+| EXP-CP-04 | Booking outcome receiver | CP-API-04 | Matched, optional field proposed (R-07) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
+| EXP-CP-05 | Event favorite data and topics | CP-API-05 | Matched | [03-regional-event-topics.md](pp-expected/03-regional-event-topics.md) |
+| EXP-CP-06 | Customer, membership and order data in booking requests | Request bodies of PP-API-06, PP-API-07 | Changed (R-01, R-02) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
+
+## Requirement coverage (PP SRS section 3)
+
+| PP exchange | Simplex | Medium | Ultimo | APIs |
+|---|---|---|---|---|
+| Room search, catalogue and availability | PP-SEARCH-S01, S02, S03 | PP-SEARCH-M01, M02 | PP-SEARCH-U01, U02, PP-ROOM-U02 | PP-API-01 to PP-API-05, EXP-CP-02 |
+| Reservations, eligibility and booking outcomes | PP-BOOK-S01, S02 | | PP-BOOK-U01 | PP-API-07 to PP-API-11 |
+| Monetary order and status | PP-MONEY-S01 | PP-MONEY-M01, M02, M03 | PP-MONEY-U01 | PP-API-07, PP-API-08, PP-API-11, EXP-CP-04, EXP-CP-06 |
+| Reviews and rating statistics | PP-RATING-S01 | PP-RATING-M01 | PP-RATING-U01, U02 | EXP-CP-01 to EXP-CP-03, PP-API-10 |
+| Premium discounts | PP-DISCOUNT-S01, S02 | | | PP-API-04, PP-API-06, EXP-CP-06 |
+| Regional-event notifications | PP-EVENT-S01, S02 | PP-EVENT-M01 | PP-EVENT-U01, U02 | PP-API-12, EXP-CP-05 |
+| Cross-ecosystem PMS | PP-PMS-S01 | | PP-PMS-S02 | PP-API-13 (two-squad contract open) |
+| Integration transport | INT-S01, INT-S02 | INT-M01, M02, M03 | INT-U01, U02, U03 | [00-conventions.md](00-conventions.md) |
 
 ## Matching process
 
@@ -66,30 +110,32 @@ Details are in [cp-expected/01-search-catalogue.md](cp-expected/01-search-catalo
 
 ## Responsibility boundaries
 
-- PP is authoritative for providers, branches, rooms, availability, prices, discount packages, bookings, receptionist decisions and payouts.
+- PP is authoritative for providers, branches, rooms, availability, prices, discount packages, bookings, receptionist decisions, payouts, escrow release and refund, and the PMS subscription.
 - CP is authoritative for customers, memberships, orders, the payments it initiates, regional events, event favorites, reviews and rating statistics.
-- A team keeps partner data only as a cache named in this contract, and never recalculates the partner's authoritative results.
+- A team keeps partner data only as a cache named in this contract, and never recalculates the partner's authoritative results. PP's only cache of CP data is the rating snapshot of EXP-CP-02.
 
 ## Open items
 
 - Countries and cities of the squad's assigned sub-region, which fix the values of `cityCode`.
-- Payment sandbox: Stripe or PayPal.
+- Payment sandbox: Stripe or PayPal, and one shared sandbox platform account for escrow (R-03).
+- Two-squad PMS contract, once a partner squad is assigned (PP-API-13).
 
 ## Members
 
-| Full name | GitHub username | Team | Portal |
-|---|---|---|---|
-| Bach Luong Chi | lbibi1805-dot | Team 1 | Provider Portal |
-| Hai Tran Dinh | hai0w0 | Team 1 | Provider Portal |
-| Neko Tran | Nekoishere | Team 1 | Provider Portal |
-| Dat Tran Van | trandat1305 | Team 2 | Customer Portal |
-| Bach Nguyen | bnt-R | Team 2 | Customer Portal |
-| Quan Le Dam | damquan1001 | Team 2 | Customer Portal |
-| Lam Dao Duc | ddl0620 | Team 2 | Customer Portal |
-| Ngoc Duong Bao | ngocbduong | Team 2 | Customer Portal |
+| Full name      | GitHub username | Team   | Portal          |
+| -------------- | --------------- | ------ | --------------- |
+| Bach Luong Chi | lbibi1805-dot   | Team 1 | Provider Portal |
+| Hai Tran Dinh  | hai0w0          | Team 1 | Provider Portal |
+| Neko Tran      | Nekoishere      | Team 1 | Provider Portal |
+| Dat Tran Van   | trandat1305     | Team 2 | Customer Portal |
+| Bach Nguyen    | bnt-R           | Team 2 | Customer Portal |
+| Quan Le Dam    | damquan1001     | Team 2 | Customer Portal |
+| Lam Dao Duc    | ddl0620         | Team 2 | Customer Portal |
+| Ngoc Duong Bao | ngocbduong      | Team 2 | Customer Portal |
 
 ## Changelog
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1.0 | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs |
+| 0.2.0 | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
