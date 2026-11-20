@@ -1,10 +1,10 @@
 # Kafka topics (Ultimo)
 
-Status: proposed by CP, needs PP agreement. The envelope, retry and ownership rules are in section 8 of [00-conventions.md](00-conventions.md).
+Status: proposed by CP, agreed by PP with the rows marked "proposed by PP". The envelope, retry and ownership rules are in section 8 of [00-conventions.md](00-conventions.md).
 
 | Topic | Producer | Consumer | Created by | Key | Payload | API |
 |---|---|---|---|---|---|---|
-| `rs.search.providers.request` | CP | PP | PP | `cityCode` | `ProviderSearchRequest` | EXP-PP-02 |
+| `rs.search.providers.request` | CP | PP | PP | `cityCode` | `ProviderSearchRequest` | EXP-PP-02, PP-API-02, PP-API-03 (with `providerId`) |
 | `rs.search.providers.response` | PP | CP | CP | `cityCode` | `ProviderSearchResponse` | EXP-PP-02 |
 | `rs.search.rooms.request` | CP | PP | PP | `providerId` | `RoomListingsRequest` | EXP-PP-03, EXP-PP-04 |
 | `rs.search.rooms.response` | PP | CP | CP | `providerId` | `RoomListingsResponse` | EXP-PP-03, EXP-PP-04 |
@@ -16,7 +16,7 @@ Status: proposed by CP, needs PP agreement. The envelope, retry and ownership ru
 | `rs.booking.cancel.response` | PP | CP | CP | `bookingId` | `Booking` | EXP-PP-07 |
 | `rs.booking.eligibility.request` | CP | PP | PP | `customerId` | `EligibilityRequest` | EXP-PP-09 |
 | `rs.booking.eligibility.response` | PP | CP | CP | `customerId` | `ReviewEligibility` | EXP-PP-09 |
-| `rs.booking.outcome` | PP | CP | CP | `bookingId` | `BookingOutcome` | CP-API-04, EXP-PP-10 |
+| `rs.booking.outcome` | PP | CP | CP | `bookingId` | `BookingOutcome` | CP-API-04, EXP-PP-10, PP-API-11 |
 | `rs.rating.statistics.request` | PP | CP | CP | `providerId` | `RatingStatisticsRequest` | CP-API-01 |
 | `rs.rating.statistics.response` | CP | PP | PP | `providerId` | `RatingStatistics` | CP-API-01 |
 | `rs.rating.summaries.request` | PP | CP | CP | none | `RatingSummariesRequest` | CP-API-02 |
@@ -24,7 +24,8 @@ Status: proposed by CP, needs PP agreement. The envelope, retry and ownership ru
 | `rs.rating.reviews.request` | PP | CP | CP | `providerId` | `ReviewsRequest` | CP-API-03 |
 | `rs.rating.reviews.response` | CP | PP | PP | `providerId` | `ReviewPage` | CP-API-03 |
 | `rs.event.favorite` | CP | PP | CP | `eventId` | `EventFavorite` | CP-API-05, EXP-PP-11 |
-| `rs.event.notification` | PP | CP | CP | `eventId` | `EventSuggestion` | CP-API-05, EXP-PP-11 |
+| `rs.event.notification` | PP | CP | CP | `eventId` | `EventSuggestion` | CP-API-05, EXP-PP-11, PP-API-12 |
+| `rs.event.favorite.dlt` (proposed by PP) | PP | PP | PP | `eventId` | Rejected `EventFavorite` with the error | PP-API-12, review R-09 |
 
 Keys keep the messages about one booking, provider or event in order. Topics without a key spread their messages over all partitions.
 

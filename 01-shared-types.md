@@ -1,6 +1,6 @@
 # Shared types
 
-Status: proposed by CP, needs PP agreement. Formats such as UUID, date and timestamp are defined in [00-conventions.md](00-conventions.md).
+Status: proposed by CP, agreed by PP with the additions marked "proposed by PP" (review [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md)). Formats such as UUID, date and timestamp are defined in [00-conventions.md](00-conventions.md).
 
 ## Enumerations
 
@@ -81,3 +81,26 @@ Values are copied from CP-API-02. PP shows them and never calculates them.
 | `overallAverage` | number or null | One decimal; null when there is no review |
 | `reviewCount` | integer | Number of active reviews |
 | `asOf` | timestamp | When CP calculated the values |
+
+### PayoutReceiver (proposed by PP, R-01)
+
+Where PP sends the separate return payout of a cancelled `DIRECT` booking (PP-MONEY-M02). Sent by CP in PP-API-07.
+
+| Field | Type | Rule |
+|---|---|---|
+| `type` | `PAYPAL_EMAIL` or `STRIPE_ACCOUNT` | Matches `payment.gateway` |
+| `value` | string | PayPal sandbox email, or Stripe sandbox account ID `acct_...` |
+
+```json
+{ "type": "PAYPAL_EMAIL", "value": "linh.nguyen@sandbox.example" }
+```
+
+### Origin (proposed by PP, Ultimo PMS)
+
+Optional on provider, room and booking objects from schema version 2; absent means `LOCAL`. Defined in [pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md).
+
+| Field | Type | Rule |
+|---|---|---|
+| `platform` | `LOCAL` or `PARTNER` | |
+| `squadCode` | string or null | Partner squad owning the room |
+| `pmsListingId` | string or null | PMS listing identifier |
