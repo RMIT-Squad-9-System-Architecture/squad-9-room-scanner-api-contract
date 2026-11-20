@@ -122,20 +122,20 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 
 ## Members
 
-| Full name      | GitHub username | Team   | Portal          |
-| -------------- | --------------- | ------ | --------------- |
-| Bach Luong Chi | lbibi1805-dot   | Team 1 | Provider Portal |
-| Hai Tran Dinh  | hai0w0          | Team 1 | Provider Portal |
-| Neko Tran      | Nekoishere      | Team 1 | Provider Portal |
-| Dat Tran Van   | trandat1305     | Team 2 | Customer Portal |
-| Bach Nguyen    | bnt-R           | Team 2 | Customer Portal |
-| Quan Le Dam    | damquan1001     | Team 2 | Customer Portal |
-| Lam Dao Duc    | ddl0620         | Team 2 | Customer Portal |
-| Ngoc Duong Bao | ngocbduong      | Team 2 | Customer Portal |
+| Full name      | GitHub username | Team    | Portal          |
+| -------------- | --------------- | ------- | --------------- |
+| Bach Luong Chi | lbibi1805-dot   | Team 17 | Provider Portal |
+| Hai Tran Dinh  | hai0w0          | Team 17 | Provider Portal |
+| Neko Tran      | Nekoishere      | Team 17 | Provider Portal |
+| Dat Tran Van   | trandat1305     | Team 18 | Customer Portal |
+| Bach Nguyen    | bnt-R           | Team 18 | Customer Portal |
+| Quan Le Dam    | damquan1001     | Team 18 | Customer Portal |
+| Lam Dao Duc    | ddl0620         | Team 18 | Customer Portal |
+| Ngoc Duong Bao | ngocbduong      | Team 18 | Customer Portal |
 
 ## Changelog
 
-| Version | Date | Change |
-|---|---|---|
-| 0.1.0 | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs |
-| 0.2.0 | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
+| Version | Date       | Change                                                                                                                                                          |
+| ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1.0   | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs                                                                        |
+| 0.2.0   | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
