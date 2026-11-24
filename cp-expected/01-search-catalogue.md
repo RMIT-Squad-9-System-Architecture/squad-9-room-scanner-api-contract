@@ -44,7 +44,7 @@ Response (200)
     { "cityCode": "TH-BKK", "name": "Bangkok", "countryCode": "TH", "timeZone": "Asia/Bangkok" },
     { "cityCode": "VN-DAD", "name": "Da Nang", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     { "cityCode": "VN-SGN", "name": "Ho Chi Minh City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
-    { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" }
+    { "cityCode": "VN-PTO", "name": "Phu Tho", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" }
   ]
 }
 ```
@@ -435,7 +435,7 @@ Checked on 2026-11-24 for T23 (TW-M01, TW-U04), covering EXP-PP-01 to EXP-PP-04 
 | TC-03 | Every value in an example matches its declared type | `"rooms": 2`, `"matchMode": "ALL"`, `"logoUrl": null`, `"phone": "+842363888999"` | integer; `ALL` or `ANY`; string (URL) or null; string (E.164) or null | 185 values, 0 mismatches | Pass |
 | TC-04 | Every field in an example is declared in a table | All 185 values | 0 undeclared fields | 0 undeclared fields | Pass |
 | TC-05 | Integer values stay inside the range of their rule | `"limit": 20`, `"rooms": 2` | 1 to 50; 1 to 20 | Both inside | Pass |
-| TC-06 | R-04: every `cityCode` matches `^[A-Z]{2}-[A-Z]{3}$` | 13 values, including `TH-BKK` and `VN-VTR` | 13 match | 13 match | Pass |
+| TC-06 | R-04: every `cityCode` matches `^[A-Z]{2}-[A-Z]{3}$` | 13 values, including `TH-BKK` and `VN-PTO` | 13 match | 13 match | Pass |
 | TC-07 | R-05: the EXP-PP-12 response example is the PP-API-03 example | Both `ProviderDetails` objects | Identical | Identical, 13 top-level fields | Pass |
 | TC-08 | R-11: each of the ten codes is in a CP expected error table with the HTTP status of PP's table | `INVALID_FILTER` to `SUGGESTION_NOT_READY` in `cp-expected/` and `pp-provided/` | 10 of 10 found, same status | 10 of 10 found, same status | Pass |
 | TC-09 | A2: every email in a CP example has no dot in the local part | `linh_nguyen@mail.example` (cp-expected/02), `linh_nguyen@sandbox.example` (01-shared-types) | Both match `^[A-Za-z0-9_-]+@[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$` | Both match | Pass |

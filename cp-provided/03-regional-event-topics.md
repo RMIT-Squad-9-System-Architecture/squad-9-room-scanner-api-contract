@@ -45,12 +45,12 @@ Only active Premium customers can favorite, and only events that have not ended 
     "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
     "name": "Hung King's Temple Festival",
     "summary": "Annual festival at the Hung Temple with processions and folk games.",
-    "city": { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+    "city": { "cityCode": "VN-PTO", "name": "Phu Tho", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     "startDate": "2027-04-12",
     "endDate": "2027-04-12"
   },
   "favoritedAt": "2026-12-12T02:00:00Z",
-  "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-VTR"
+  "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-PTO"
 }
 ```
 

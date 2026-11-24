@@ -56,12 +56,29 @@ Response (200)
   "items": [
     { "cityCode": "VN-DAD", "name": "Da Nang", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     { "cityCode": "VN-SGN", "name": "Ho Chi Minh City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
-    { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" }
+    { "cityCode": "VN-PTO", "name": "Phu Tho", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" }
   ]
 }
 ```
 
-The final list depends on the squad's assigned sub-region and second country (open item in the README).
+The squad chose Vietnam and Thailand, in the South-eastern Asia sub-region of APAC (Canvas announcement of 19 November 2026). On 24 November 2026 both teams agreed that PP-API-01 returns these 12 cities, listed in response order:
+
+| `cityCode` | `name` | `countryCode` | `timeZone` |
+|---|---|---|---|
+| `TH-BKK` | Bangkok | `TH` | `Asia/Bangkok` |
+| `TH-CNX` | Chiang Mai | `TH` | `Asia/Bangkok` |
+| `TH-CBI` | Chon Buri (Pattaya) | `TH` | `Asia/Bangkok` |
+| `TH-KBV` | Krabi | `TH` | `Asia/Bangkok` |
+| `TH-HKT` | Phuket | `TH` | `Asia/Bangkok` |
+| `TH-URT` | Surat Thani (Koh Samui) | `TH` | `Asia/Bangkok` |
+| `VN-DLI` | Da Lat (Lam Dong) | `VN` | `Asia/Ho_Chi_Minh` |
+| `VN-DAD` | Da Nang | `VN` | `Asia/Ho_Chi_Minh` |
+| `VN-HAN` | Hanoi | `VN` | `Asia/Ho_Chi_Minh` |
+| `VN-SGN` | Ho Chi Minh City | `VN` | `Asia/Ho_Chi_Minh` |
+| `VN-HUI` | Hue | `VN` | `Asia/Ho_Chi_Minh` |
+| `VN-PTO` | Phu Tho | `VN` | `Asia/Ho_Chi_Minh` |
+
+A city is a first-level administrative unit (a province or a city at that level), so a destination belongs to the city of its province: Viet Tri is in `VN-PTO`, Da Lat in `VN-DLI` and Pattaya in `TH-CBI`.
 
 ## PP-API-02 Provider search
 
