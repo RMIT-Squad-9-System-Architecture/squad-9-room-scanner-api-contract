@@ -23,6 +23,7 @@ The Simplex 200 body, the Medium WebSocket message and the Ultimo payload all ha
 | `favoriteId` | string (UUID) | Copied from the request |
 | `event.eventId` | string (UUID) | Copied from the request |
 | `event.name` | string | Copied from the request |
+| `event.summary` | string | Copied from the request; brief event information for the notification (PP-EVENT-U01) |
 | `event.city` | CityRef | Copied from the request |
 | `event.startDate`, `event.endDate` | date | Copied from the request |
 | `providers` | SuggestedProvider[] | 0 to 2 items, best first |
@@ -40,8 +41,9 @@ The Simplex 200 body, the Medium WebSocket message and the Ultimo payload all ha
 | `logoUrl` | string (URL) or null | |
 | `pricePerNight` | Money | Lowest price per night among its available rooms in the city |
 | `overallRating` | number or null | Taken from CP-API-02 |
+| `reviewCount` | integer | Number of reviews behind the rating; the tie-breaker in the ranking and shown next to the rating (CP-EVENT-M03) |
 
-Ranking: highest `overallRating` first, then the larger review count, then provider name from A to Z. Providers without reviews come after rated ones. Only providers with available rooms in the event city are suggested (CP-EVENT-U01).
+Ranking: highest `overallRating` first, then larger `reviewCount`, then provider name from A to Z. Providers without reviews come after rated ones. Only providers with available rooms in the event city are suggested (CP-EVENT-U01).
 
 ```json
 {
@@ -49,6 +51,7 @@ Ranking: highest `overallRating` first, then the larger review count, then provi
   "event": {
     "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
     "name": "Hung King's Temple Festival",
+    "summary": "Annual festival at the Hung Temple with processions and folk games.",
     "city": { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     "startDate": "2027-04-12",
     "endDate": "2027-04-12"
@@ -61,7 +64,8 @@ Ranking: highest `overallRating` first, then the larger review count, then provi
       "category": "HOTEL",
       "logoUrl": "https://pp.roomscanner.example/media/providers/3e9a1c5d/logo.webp",
       "pricePerNight": { "currency": "USD", "value": "32.00" },
-      "overallRating": 4.7
+      "overallRating": 4.7,
+      "reviewCount": 86
     },
     {
       "providerId": "7b2f6d1a-9e4c-4a3b-8d7f-2c6e0a4b9d15",
@@ -70,7 +74,8 @@ Ranking: highest `overallRating` first, then the larger review count, then provi
       "category": "HOMESTAY",
       "logoUrl": null,
       "pricePerNight": { "currency": "USD", "value": "18.00" },
-      "overallRating": 4.5
+      "overallRating": 4.5,
+      "reviewCount": 40
     }
   ],
   "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-VTR",
@@ -97,6 +102,15 @@ The REST answer at Medium is `202 Accepted` with this body:
 { "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84", "status": "ACCEPTED" }
 ```
 
+### Recovering a missed message
+
+When the WebSocket was down, the CP backend (premium-service) calls `GET {PP}/event-suggestions/{favoriteId}` with the partner headers of [00-conventions.md](../00-conventions.md) section 3. This counts toward the limit of 5 event-suggestion requests per second.
+
+| Status | Body | When |
+|---|---|---|
+| 200 | The stored `EventSuggestion` | PP has already computed the suggestion |
+| 404 | Error object with `SUGGESTION_NOT_READY` | No suggestion exists yet for this `favoriteId` |
+
 ## Ultimo: publication time (CP-EVENT-U03, PP-EVENT-U02)
 
 PP stores each `ADDED` favorite and publishes its `EventSuggestion` on `rs.event.notification`:
@@ -112,3 +126,13 @@ Two months are counted as 60 days, which matches the example in the Customer Por
 |---|---|---|---|---|
 | Tim | 2027-04-12 | 2027-02-15 | 2027-02-11 | Immediately, on 2027-02-15 |
 | Andy | 2027-04-12 | 2026-12-12 | 2027-02-11 | 2027-02-11 00:00 Asia/Ho_Chi_Minh (2027-02-10T17:00:00Z) |
+
+## Owners on the CP side
+
+| Interface | CP service | Role |
+|---|---|---|
+| `POST {PP}/event-suggestions` | premium-service | Calls it at Simplex and Medium |
+| WebSocket `/topic/partner/event-suggestions` | premium-service | Subscribes and matches by `favoriteId` |
+| `GET {PP}/event-suggestions/{favoriteId}` | premium-service | Calls it to recover a missed message |
+| `rs.event.favorite` | premium-service | Produces `EventFavorite` |
+| `rs.event.notification` | premium-service | Consumes `EventSuggestion` |
