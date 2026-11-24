@@ -57,7 +57,7 @@ Each API lists its transport per level, a short description, request and respons
 | PP-API-10 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
 | PP-API-11 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
 | PP-API-12 | Event suggestions | `POST /event-suggestions`; Medium reply by WebSocket | PP publishes `rs.event.notification` | [03-event-suggestions.md](pp-provided/03-event-suggestions.md) |
-| PP-API-13 | Partner-platform rooms through the shared PMS (Ultimo proposal) | Same APIs, schema version 2 | Same topics, envelope version 2 | [04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md) |
+| PP-API-13 | PP publishes shared rooms to the PMS and handles bookings of them from partner platforms; CP reads and books partner rooms from the PMS itself (Ultimo proposal) | - | PMS topics (two-squad contract) | [04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md) |
 
 ## APIs expected from PP
 
@@ -140,3 +140,4 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1.0   | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs                                                                        |
 | 0.2.0   | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
+| 0.2.1 (draft) | 2026-11-24 | PP-API-13 revised after Forum Discussion 02: CP connects to the PMS directly to read and book partner rooms; `origin` no longer added to PP responses. City list cached in memory instead of Redis (search pages stay in Redis). Extensibility example in `03-quality-attributes.md` aligned with the PMS change. Pending CP review |

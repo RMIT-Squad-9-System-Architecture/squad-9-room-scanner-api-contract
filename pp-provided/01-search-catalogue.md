@@ -17,7 +17,7 @@ PP is the authoritative owner of providers, branches, rooms, images, amenities, 
 - Archived rooms (PP-ROOM-S04) and archived branches never appear. Archived rooms live in a separate archive table and are not read by any search query.
 - No response contains private provider account data: login email, login phone, password hash, SSO subject, account shard, PMS payment data (PP-SEARCH-S02, BE-M05). PP builds each response from a dedicated partner DTO, never from its internal entity.
 - `rating` values are copied from CP-API-02 and never calculated by PP (PP-RATING-S01). PP stores the last `RatingSummary` of each provider next to the provider row in the same shard, so a search reads rating data only from the shards it already reads (PP-SEARCH-U01). The snapshot is refreshed from CP-API-02 when it is older than 10 minutes (EXP-CP-02).
-- Every search result is read-only and cacheable. PP caches city lists for 24 hours and search pages for 60 seconds in Redis (BE-M08). A change to a room, its price, its quantity or a booking of that room evicts the cached pages of its city.
+- Every search result is read-only and cacheable. PP caches search pages for 60 seconds in Redis (BE-M08) and keeps the city list in the memory of the service that serves PP-API-01 for 24 hours, because it is reference data that changes only when the squad changes its countries. A change to a room, its price, its quantity or a booking of that room evicts the cached pages of its city.
 
 ### Availability rule (accepted from EXP-PP-02)
 
