@@ -56,6 +56,15 @@ Returns the Overall statistics (Simplex) and, with `scope` `FULL`, the subcatego
 | `providerId` | string (UUID) | yes | |
 | `scope` | `OVERALL` or `FULL` | no | Default `FULL` |
 
+Request example (Kafka payload; over REST the same values go in the path and query)
+
+```json
+{
+  "providerId": "0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40",
+  "scope": "FULL"
+}
+```
+
 Response `RatingStatistics` (REST 200 body and Kafka payload)
 
 | Field | Type | Rule |
@@ -132,6 +141,17 @@ Lets PP show ratings in search results (PP-SEARCH-S02) and rank providers for ev
 |---|---|---|---|
 | `providerIds` | array of UUID | yes | 1 to 100 IDs |
 
+Request example (Kafka payload; over REST `providerIds` is a comma-separated query value)
+
+```json
+{
+  "providerIds": [
+    "5a1e9c3d-2b7f-4d6a-8e0c-1f4b6d9a2c71",
+    "9d2c6b1a-4e8f-4a3b-b7d5-0c9e2f6a1b83"
+  ]
+}
+```
+
 Response `RatingSummaries`
 
 | Field | Type | Rule |
@@ -166,7 +186,8 @@ Gives PP the comments to show next to the statistics (PP-RATING-S01), newest fir
 | Parameter | In | Type | Required | Rule |
 |---|---|---|---|---|
 | `providerId` | path | string (UUID) | yes | |
-| `limit`, `cursor` | query | | no | Pagination, see conventions |
+| `limit` | query | integer | no | 1 to 50, default 20 (conventions, pagination) |
+| `cursor` | query | string | no | Opaque value from `nextCursor` of the previous page |
 
 **Kafka**: `ReviewsRequest` on `rs.rating.reviews.request`, answered with `ReviewPage` on `rs.rating.reviews.response`.
 
@@ -177,6 +198,15 @@ Gives PP the comments to show next to the statistics (PP-RATING-S01), newest fir
 | `providerId` | string (UUID) | yes | |
 | `limit` | integer | no | 1 to 50, default 20 |
 | `cursor` | string | no | |
+
+Request example (Kafka payload, first page; send `cursor` from `nextCursor` to load the next page)
+
+```json
+{
+  "providerId": "0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40",
+  "limit": 20
+}
+```
 
 Response `ReviewPage`
 
@@ -208,3 +238,16 @@ Response `ReviewPage`
   "nextCursor": "eyJvZmZzZXQiOjIwfQ"
 }
 ```
+
+## Contract check
+
+Checked on 2026-11-24 for T33 (TW-M01, TW-U04), covering CP-API-01, CP-API-02 and CP-API-03:
+
+| Check | Result |
+|---|---|
+| Every row of every table with a Type column has a type, including the REST parameter tables | 9 tables, 0 rows without a type |
+| Every API has a request example and a response example, and each parses as JSON | 6 examples, all valid |
+| Every value in an example matches the type declared in the table it illustrates | 70 values, 0 mismatches |
+| Request and response examples of one API use the same IDs | Yes |
+
+The check was rerun after deliberately breaking a copy (`scope` set to a number, the type of `limit` removed) and reported both errors, so a clean result is meaningful.
