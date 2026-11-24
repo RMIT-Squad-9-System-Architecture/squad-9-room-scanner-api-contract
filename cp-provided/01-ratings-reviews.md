@@ -4,11 +4,13 @@ Status: **Provided** by CP.
 
 CP owns reviews and calculates every rating statistic. A review is about an accommodation provider as a whole, not about a room; Room is only a rating subcategory (CP section 2.6, PP section 2.7). PP shows CP's results and must not recalculate them (PP-RATING-S01, PP-RATING-M01). Statistics are returned on request, and nothing is pushed when a review changes (PP-RATING-U02).
 
-| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | Requirements |
-|---|---|---|---|---|
-| CP-API-01 | Rating statistics of one provider | `GET {CP}/providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | CP-RATING-M03, CP-RATING-U01, PP-RATING-S01, PP-RATING-M01, PP-RATING-U01 |
-| CP-API-02 | Rating summaries of many providers | `GET {CP}/rating-summaries` | `rs.rating.summaries.request` and `.response` | PP-SEARCH-S02, PP-EVENT-S02 |
-| CP-API-03 | Reviews of one provider | `GET {CP}/providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | PP-RATING-S01 |
+| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | CP owner | Requirements |
+|---|---|---|---|---|---|
+| CP-API-01 | Rating statistics of one provider | `GET {CP}/providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | review-service | CP-RATING-M03, CP-RATING-U01, PP-RATING-S01, PP-RATING-M01, PP-RATING-U01 |
+| CP-API-02 | Rating summaries of many providers | `GET {CP}/rating-summaries` | `rs.rating.summaries.request` and `.response` | review-service | PP-SEARCH-S02, PP-EVENT-S02 |
+| CP-API-03 | Reviews of one provider | `GET {CP}/providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | review-service | PP-RATING-S01 |
+
+review-service consumes the three `.request` topics and produces the three `.response` topics. It runs at least two instances in one Kafka consumer group, so a request is still answered when one instance fails (CP section 3).
 
 ## Calculation rules
 
@@ -23,6 +25,16 @@ These rules define every number CP returns.
 - `ratedCount` of a subcategory counts the reviews that have a score for it. Reviews written before subcategories existed have none.
 - Editing a review changes the results of later requests.
 - A provider without reviews returns counts of 0 and null averages. CP does not check whether the provider exists.
+
+## Shard routing (R-10)
+
+CP's review-service stores reviews in several PostgreSQL shards and reads only the shards relevant to each request (CP-RATING-U02).
+
+- **Shard key:** `providerId`. Every rating request from PP (CP-API-01, CP-API-02, CP-API-03) already carries it, so CP knows the target shard before it queries any review data.
+- **Shard lookup:** a `provider_shard` table (`providerId` → `shardId`) in the review-service database is the source of truth, cached in Redis. On a Redis miss, CP reads the table and refills the cache; it never scans the shards to find a provider. When a provider receives its first review, CP assigns it to the shard that currently holds the fewest active reviews and records the mapping. To rebalance, CP copies one provider's reviews to another shard and then updates that provider's row; no other provider moves.
+- **One provider (CP-API-01, CP-API-03):** CP reads exactly one shard. A provider with no row in `provider_shard` has no reviews yet, so CP returns zero counts and null averages (or an empty page) without reading any shard.
+- **Many providers (CP-API-02):** CP looks up the shard of each `providerId`, groups the IDs by shard, and sends one query to each shard that holds at least one of them. Shards holding none of the requested providers are not queried. CP merges the results back into request order; providers without a row are returned with `reviewCount` 0.
+- **Archived reviews:** each shard has a `review_archive` table next to its active `review` table. Deleting a review moves it to the archive of the same shard in one transaction, keeping its `reviewId` and references (CP-RATING-S04). Statistics and review lists read only the active table, so archived reviews never appear in any response.
 
 ## CP-API-01 Rating statistics of one provider
 
@@ -175,7 +187,7 @@ Response `ReviewPage`
 | `items[].subcategoryScores` | object or null | Keys are RatingSubcategory values, values are integers from 1 to 5 |
 | `items[].selectedOptionIds` | array of string | Preset options the customer selected |
 | `items[].comment` | string or null | Up to 1,000 words (CP-RATING-S03) |
-| `items[].reviewerName` | string | First name and the initial of the last name |
+| `items[].reviewerName` | string | The optional display name from the customer's CP profile, saved with the review when it is created; `"Anonymous"` when none is set. CP registration collects no name, and CP never sends the email or phone number |
 | `items[].createdAt`, `items[].updatedAt` | timestamp | |
 | `nextCursor` | string or null | |
 
