@@ -38,7 +38,7 @@ Each API lists its transport per level, a short description, request and respons
 | CP-API-01 | Rating statistics of one provider | `GET /providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-01, Matched |
 | CP-API-02 | Rating summaries of many providers | `GET /rating-summaries` | `rs.rating.summaries.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-02, Matched |
 | CP-API-03 | Reviews of one provider | `GET /providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-03, Matched |
-| CP-API-04 | Booking outcome receiver | `POST /booking-outcomes` | `rs.booking.outcome` | [02-booking-outcomes.md](cp-provided/02-booking-outcomes.md) | EXP-CP-04, Matched (optional field proposed, R-07) |
+| CP-API-04 | Booking outcome receiver | `POST /booking-outcomes` | `rs.booking.outcome` | [02-booking-outcomes.md](cp-provided/02-booking-outcomes.md) | EXP-CP-04, Matched (optional field accepted, R-07) |
 | CP-API-05 | Event favorite messages and event topics | Body of PP-API-12 | `rs.event.favorite`, `rs.event.notification` | [03-regional-event-topics.md](cp-provided/03-regional-event-topics.md) | EXP-CP-05, Matched |
 
 ## APIs provided by PP
@@ -85,7 +85,7 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | EXP-CP-01 | Rating statistics of one provider | CP-API-01 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
 | EXP-CP-02 | Rating summaries of many providers | CP-API-02 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
 | EXP-CP-03 | Reviews of one provider | CP-API-03 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
-| EXP-CP-04 | Booking outcome receiver | CP-API-04 | Matched, optional field proposed (R-07) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
+| EXP-CP-04 | Booking outcome receiver | CP-API-04 | Matched, optional field accepted (R-07) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
 | EXP-CP-05 | Event favorite data and topics | CP-API-05 | Matched | [03-regional-event-topics.md](pp-expected/03-regional-event-topics.md) |
 | EXP-CP-06 | Customer, membership and order data in booking requests | Request bodies of PP-API-06, PP-API-07 | Changed (R-01, R-02) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
 
@@ -117,7 +117,6 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 
 ## Open items
 
-- Payment sandbox: Stripe or PayPal, and one shared sandbox platform account for escrow (R-03).
 - Two-squad PMS contract with Squad 10 (Teams 19 and 20), the partner squad (PP-API-13). Squad 10 serves Korea and Japan in Eastern Asia, a different sub-region from this squad's Vietnam and Thailand, as section 1 of both SRSs requires.
 
 ## Members

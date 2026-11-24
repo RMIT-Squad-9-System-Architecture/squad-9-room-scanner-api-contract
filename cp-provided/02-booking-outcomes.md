@@ -8,6 +8,8 @@ PP tells CP what happened to a booking. CP uses the outcome to email the custome
 |---|---|---|---|
 | CP-API-04 | `POST {CP}/booking-outcomes` | PP publishes `BookingOutcome` on `rs.booking.outcome` | PP-MONEY-S01, PP-MONEY-M03, CP-MONEY-S01, CP-MONEY-U02 |
 
+CP owner: order-service. At Simplex and Medium the API Gateway routes `{CP}/booking-outcomes` to order-service. At Ultimo order-service reads `rs.booking.outcome` with a dedicated consumer in the group `cp-order-booking-outcome`.
+
 ## When PP sends an outcome
 
 | `type` | Sent when | `status` | `funds.movement` |
@@ -34,11 +36,12 @@ REST header `Idempotency-Key`: the `outcomeId`.
 | `funds.amount` | Money or null | yes | Null when `movement` is `NONE` |
 | `funds.reference` | string or null | yes | Gateway reference of the payout, release or refund |
 | `funds.failureReason` | string or null | yes | Failure cause reported by the gateway when `status` is `FAILED` (PP-MONEY-M03) |
+| `inventory.releasedQuantity` | integer or null | no | Accepted from PP's review item R-07. Number of rooms PP released when `status` became `CANCELLED`; null or absent for every other outcome. CP shows it on the cancelled order (the "inventory outcomes" of CP section 3) and never uses it to calculate money |
 | `occurredAt` | timestamp | yes | |
 
 Response: `204 No Content`.
 
-Example: a Medium customer cancellation whose return payout has started.
+Example: a Medium customer cancellation whose return payout has started. PP released the 2 rooms of the booking.
 
 ```json
 {
@@ -56,6 +59,7 @@ Example: a Medium customer cancellation whose return payout has started.
     "reference": null,
     "failureReason": null
   },
+  "inventory": { "releasedQuantity": 2 },
   "occurredAt": "2026-12-01T03:15:00Z"
 }
 ```
@@ -75,5 +79,9 @@ Errors
 ## What CP does with each outcome
 
 - `BOOKING_CONFIRMED`: marks the order as confirmed and emails the customer.
-- `BOOKING_CANCELLED`: marks the order as cancelled and sends the customer a real-time in-app notification.
+- `BOOKING_CANCELLED`: marks the order as cancelled, keeps `inventory.releasedQuantity` when present, and sends the customer a real-time in-app notification.
 - `FUNDS_UPDATED`: updates the payout, release or refund status shown on the order, including `failureReason` when it failed.
+
+## Contract check
+
+CP-API-04 is checked together with the booking APIs, in the "Contract check" section of [cp-expected/02-booking-payment.md](../cp-expected/02-booking-payment.md) (TC-01 to TC-04, TC-09, NT-03).
