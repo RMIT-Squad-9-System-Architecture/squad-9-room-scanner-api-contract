@@ -116,9 +116,9 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 
 ## Open items
 
-- The list of cities, which fixes the values of `cityCode`. The squad chose its own countries (Canvas announcement of 19 November 2026): Vietnam and Thailand, in the South-eastern Asia sub-region of APAC. The PMS partner squad serves Korea and Japan in Eastern Asia, a different sub-region as section 1 of both SRSs requires.
+- The list of cities, which fixes the values of `cityCode`. The squad chose its own countries (Canvas announcement of 19 November 2026): Vietnam and Thailand, in the South-eastern Asia sub-region of APAC. The PMS partner squad, Squad 10 (Teams 19 and 20), serves Korea and Japan in Eastern Asia, a different sub-region as section 1 of both SRSs requires.
 - Payment sandbox: Stripe or PayPal, and one shared sandbox platform account for escrow (R-03).
-- Two-squad PMS contract, once a partner squad is assigned (PP-API-13).
+- Two-squad PMS contract with Squad 10, the partner squad (PP-API-13).
 
 ## Members
 
