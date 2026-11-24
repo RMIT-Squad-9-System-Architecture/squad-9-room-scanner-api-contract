@@ -10,6 +10,8 @@ When a Premium customer favorites a regional event, PP suggests the two most hig
 | EXP-PP-11 | Medium | CP calls `POST {PP}/event-suggestions`, PP answers `202 Accepted` and then sends the result as a WebSocket message | PP-EVENT-M01, CP-EVENT-M02, CP-EVENT-M03 |
 | EXP-PP-11 | Ultimo | CP publishes `EventFavorite` on `rs.event.favorite`, and PP publishes `EventSuggestion` on `rs.event.notification` at the agreed time | PP-EVENT-U01, PP-EVENT-U02, CP-EVENT-U01, CP-EVENT-U03 |
 
+CP consumer: premium-service at every level (REST call at Simplex, REST call and WebSocket subscription at Medium, Kafka at Ultimo).
+
 ## Request
 
 The body of `POST {PP}/event-suggestions` is the `EventFavorite` object of [CP-API-05](../cp-provided/03-regional-event-topics.md) without `action`. The header `Idempotency-Key` is the `favoriteId`.
@@ -23,7 +25,7 @@ The Simplex 200 body, the Medium WebSocket message and the Ultimo payload all ha
 | `favoriteId` | string (UUID) | Copied from the request |
 | `event.eventId` | string (UUID) | Copied from the request |
 | `event.name` | string | Copied from the request |
-| `event.summary` | string | Copied from the request; brief event information for the notification (PP-EVENT-U01) |
+| `event.summary` | string | Copied from the request; up to 300 characters; shown as the brief event information of the notification (CP-EVENT-M03) |
 | `event.city` | CityRef | Copied from the request |
 | `event.startDate`, `event.endDate` | date | Copied from the request |
 | `providers` | SuggestedProvider[] | 0 to 2 items, best first |
@@ -41,7 +43,7 @@ The Simplex 200 body, the Medium WebSocket message and the Ultimo payload all ha
 | `logoUrl` | string (URL) or null | |
 | `pricePerNight` | Money | Lowest price per night among its available rooms in the city |
 | `overallRating` | number or null | Taken from CP-API-02 |
-| `reviewCount` | integer | Number of reviews behind the rating; the tie-breaker in the ranking and shown next to the rating (CP-EVENT-M03) |
+| `reviewCount` | integer | Copied from PP's rating snapshot of CP-API-02; tie-breaker of the ranking and shown next to the rating (CP-EVENT-M03) |
 
 Ranking: highest `overallRating` first, then larger `reviewCount`, then provider name from A to Z. Providers without reviews come after rated ones. Only providers with available rooms in the event city are suggested (CP-EVENT-U01).
 
@@ -104,12 +106,12 @@ The REST answer at Medium is `202 Accepted` with this body:
 
 ### Recovering a missed message
 
-When the WebSocket was down, the CP backend (premium-service) calls `GET {PP}/event-suggestions/{favoriteId}` with the partner headers of [00-conventions.md](../00-conventions.md) section 3. This counts toward the limit of 5 event-suggestion requests per second.
+When the WebSocket connection of premium-service was down, premium-service calls `GET {PP}/event-suggestions/{favoriteId}` for every active favorite that has no stored suggestion yet. It sends the partner headers of [00-conventions.md](../00-conventions.md) section 3. This counts toward the limit of 5 event-suggestion requests per second.
 
-| Status | Body | When |
-|---|---|---|
-| 200 | The stored `EventSuggestion` | PP has already computed the suggestion |
-| 404 | Error object with `SUGGESTION_NOT_READY` | No suggestion exists yet for this `favoriteId` |
+| Status | Body | When | What CP does |
+|---|---|---|---|
+| 200 | The stored `EventSuggestion` | PP has already computed the suggestion | Stores it and forwards it to the customer if the favorite is still active and Premium is active |
+| 404 | Error object with `SUGGESTION_NOT_READY` | No suggestion exists yet for this `favoriteId` | Tries again after the next reconnection |
 
 ## Ultimo: publication time (CP-EVENT-U03, PP-EVENT-U02)
 
@@ -129,7 +131,7 @@ Two months are counted as 60 days, which matches the example in the Customer Por
 
 ### Dead-letter topic `rs.event.favorite.dlt`
 
-At Ultimo, PP does not answer an invalid favorite with an error message. It logs the favorite, publishes it on `rs.event.favorite.dlt`, and publishes nothing on `rs.event.notification`. PP creates this topic and reads it. CP does not consume it. Key: `eventId`. In the envelope of [00-conventions.md](../00-conventions.md) section 8.2, `type` is `RejectedEventFavorite`, `source` is `PP`, `correlationId` is the `favoriteId`, and `replyTo`, `attempt` and `status` are absent.
+At Ultimo, PP does not answer an invalid favorite with an error message. It logs the favorite, publishes it on `rs.event.favorite.dlt`, and publishes nothing on `rs.event.notification`. PP creates this topic and reads it. CP does not consume it. Key: `eventId`. In the envelope of [00-conventions.md](../00-conventions.md) section 8.2, `type` is `RejectedEventFavorite`, `source` is `PP`, `correlationId` is the `favoriteId`, and `replyTo`, `attempt` and `status` are absent. CP prevents this case by validating the event before it is saved: the city must exist in CP's copy of the supported cities and `endDate` must not be before `startDate`.
 
 | Field | Type | Rule |
 |---|---|---|
