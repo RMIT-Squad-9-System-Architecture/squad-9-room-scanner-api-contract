@@ -110,6 +110,8 @@ Requests that change state send an `Idempotency-Key` header. The supplier stores
 
 Request/response pairs are named `rs.<domain>.<action>.request` and `rs.<domain>.<action>.response`. One-way messages are named `rs.<domain>.<event>`.
 
+Topics shared by the two teams start with `rs.`. Each team's internal topics start with `cp.` or `pp.`, for example `cp.membership.changed`, and the other team's SASL user has no access to them. Topics with the shared PMS are named in the two-squad PMS contract.
+
 ### 8.2 Envelope
 
 The value of every Kafka message is this envelope. The message key of each topic is given in [02-kafka-topics.md](02-kafka-topics.md).
@@ -154,7 +156,7 @@ The value of every Kafka message is this envelope. The message key of each topic
 
 ### 8.4 Topic ownership
 
-The subsystem that consumes a topic creates it and sets its partitions and retention. The two regional-event topics are the exception: CP creates both of them (PP-EVENT-U01). Every topic has 3 partitions, so two or more instances of the consuming service can share the load and one can take over when another fails.
+The subsystem that consumes a topic creates it and sets its partitions and retention. The two regional-event topics are the exception: CP creates both of them (PP-EVENT-U01). Every topic has 3 partitions, so two or more instances of the consuming service can share the load and one can take over when another fails. Both teams use one Kafka broker on Machine 4 (DEP-U04).
 
 ## 9. Data minimisation (BE-M05)
 
