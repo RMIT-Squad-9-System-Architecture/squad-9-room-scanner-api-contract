@@ -76,6 +76,7 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | EXP-PP-09 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | PP-API-10 | Matched |
 | EXP-PP-10 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | PP-API-11 | Matched |
 | EXP-PP-11 | Event suggestions | `POST /event-suggestions`, Medium reply by WebSocket | PP publishes `rs.event.notification` | PP-API-12 | Matched, plus fields (R-08) |
+| EXP-PP-12 | Provider details | `GET /providers/{providerId}` | `rs.search.providers.request` with `providerId` | PP-API-03 | Matched: CP uses PP's API for the provider page (R-05) |
 
 ## APIs expected from CP
 

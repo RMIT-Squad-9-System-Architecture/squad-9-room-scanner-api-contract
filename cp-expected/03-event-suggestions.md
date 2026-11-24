@@ -84,6 +84,8 @@ Errors
 |---|---|---|
 | `UNKNOWN_CITY` | 400 | `event.city.cityCode` is not in EXP-PP-01 |
 | `EVENT_ENDED` | 422 | `event.endDate` is in the past |
+| `INVALID_EVENT` | 400 | A required field is missing, or `endDate` is before `startDate` (R-11) |
+| `SUGGESTION_NOT_READY` | 404 | Answer of `GET {PP}/event-suggestions/{favoriteId}` (R-08) when PP has no stored suggestion for the favorite yet (R-11) |
 
 ## Medium: WebSocket message
 

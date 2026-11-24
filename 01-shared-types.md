@@ -35,7 +35,7 @@ The two SRS name different services. CP-SEARCH-S02 lists Free WiFi, Private Bath
 
 | Field | Type | Rule |
 |---|---|---|
-| `cityCode` | string | Stable code defined by PP, taken from EXP-PP-01 |
+| `cityCode` | string | Stable code defined by PP, taken from EXP-PP-01. Pattern `^[A-Z]{2}-[A-Z]{3}$`: `countryCode`, a hyphen and three uppercase letters (review R-04) |
 | `name` | string | Display name |
 | `countryCode` | string | ISO-3166-1 alpha-2 |
 | `timeZone` | string | IANA time zone, used for local dates |
@@ -92,7 +92,7 @@ Where PP sends the separate return payout of a cancelled `DIRECT` booking (PP-MO
 | `value` | string | PayPal sandbox email, or Stripe sandbox account ID `acct_...` |
 
 ```json
-{ "type": "PAYPAL_EMAIL", "value": "linh.nguyen@sandbox.example" }
+{ "type": "PAYPAL_EMAIL", "value": "linh_nguyen@sandbox.example" }
 ```
 
 ### Origin (proposed by PP, Ultimo PMS)

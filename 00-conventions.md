@@ -97,8 +97,8 @@ Every REST error, and every Kafka response with `status` `ERROR`, uses this obje
 | 409 | Conflict with the current state, for example not enough rooms |
 | 410 | Resource expired, for example a quote |
 | 422 | Business rule violated |
-| 429 | Rate limit reached; the `Retry-After` header gives the seconds to wait |
-| 503 | Destination unavailable because its circuit is open or no instance is healthy; `retryable` is true |
+| 429 | Rate limit reached, code `RATE_LIMITED`; the `Retry-After` header gives the seconds to wait. The thresholds of both sides are in section 4 of [03-quality-attributes.md](03-quality-attributes.md) |
+| 503 | Destination unavailable because its circuit is open or no instance is healthy, for example `SEARCH_UNAVAILABLE` or `BOOKING_UNAVAILABLE`; `retryable` is true |
 
 ## 7. Idempotency
 

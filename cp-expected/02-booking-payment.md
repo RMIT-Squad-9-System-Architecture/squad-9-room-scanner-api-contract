@@ -110,6 +110,7 @@ Errors
 |---|---|---|
 | `ROOM_NOT_FOUND` | 404 | |
 | `INVALID_DATE_RANGE` | 400 | |
+| `INVALID_QUANTITY` | 400 | `quantity` is out of range (R-11) |
 | `NOT_ENOUGH_ROOMS` | 409 | Fewer available rooms than `quantity` |
 
 ## EXP-PP-06 Create booking
@@ -124,7 +125,7 @@ Errors
 | `quoteId` | string (UUID) | yes | Quote from EXP-PP-05 that has not expired |
 | `customer.customerId` | string (UUID) | yes | CP customer |
 | `customer.fullName` | string | yes | |
-| `customer.email` | string | yes | |
+| `customer.email` | string | yes | Email checked at registration (CP-REG-M02, read as PP-REG-M02 words it): the local part has only letters, digits, hyphens and underscores, so it has no dot |
 | `customer.phone` | string (E.164) | yes | |
 | `customer.countryCode` | string | yes | Country of residence |
 | `membership` | MembershipInfo | yes | |
@@ -171,7 +172,7 @@ Response `Booking` (201)
   "customer": {
     "customerId": "a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62",
     "fullName": "Linh Nguyen",
-    "email": "linh.nguyen@mail.example",
+    "email": "linh_nguyen@mail.example",
     "phone": "+84901234567",
     "countryCode": "VN"
   },
@@ -223,12 +224,15 @@ Errors
 
 | Code | HTTP | When |
 |---|---|---|
+| `QUOTE_NOT_FOUND` | 404 | Unknown `quoteId` (R-11) |
 | `QUOTE_EXPIRED` | 410 | |
 | `QUOTE_MISMATCH` | 422 | Room, dates or quantity differ from the quote |
 | `QUANTITY_EXCEEDS_GUESTS` | 422 | |
 | `PAYMENT_NOT_COMPLETED` | 422 | Payment status does not match the mode |
 | `PAYMENT_AMOUNT_MISMATCH` | 422 | `payment.amount` differs from the quote `total` |
+| `PAYOUT_RECEIVER_REQUIRED` | 422 | `payment.mode` is `DIRECT` and `payment.payoutReceiver` is missing (R-11, R-01) |
 | `NOT_ENOUGH_ROOMS` | 409 | |
+| `BOOKING_UNAVAILABLE` | 503 | No healthy booking instance at PP; `retryable` is true, and CP resends with the same `Idempotency-Key` (R-11) |
 
 ## EXP-PP-07 Customer cancellation
 
