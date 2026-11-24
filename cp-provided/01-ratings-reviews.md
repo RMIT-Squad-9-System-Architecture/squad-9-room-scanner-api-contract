@@ -241,13 +241,32 @@ Response `ReviewPage`
 
 ## Contract check
 
-Checked on 2026-11-24 for T33 (TW-M01, TW-U04), covering CP-API-01, CP-API-02 and CP-API-03:
+Checked on 2026-11-24 for T33 (TW-M01, TW-U04). A script reads every table with a Type column and every JSON example in this file, then compares each example value with the type declared in the table it illustrates.
 
-| Check | Result |
-|---|---|
-| Every row of every table with a Type column has a type, including the REST parameter tables | 9 tables, 0 rows without a type |
-| Every API has a request example and a response example, and each parses as JSON | 6 examples, all valid |
-| Every value in an example matches the type declared in the table it illustrates | 70 values, 0 mismatches |
-| Request and response examples of one API use the same IDs | Yes |
+### Test cases
 
-The check was rerun after deliberately breaking a copy (`scope` set to a number, the type of `limit` removed) and reported both errors, so a clean result is meaningful.
+| ID | Test | Sample input | Expected | Actual | Result |
+|---|---|---|---|---|---|
+| TC-01 | CP-API-01: every field has a type | 3 tables (REST parameters, `RatingStatisticsRequest`, `RatingStatistics`) | 21 of 21 rows typed | 21 of 21 rows typed | Pass |
+| TC-02 | CP-API-01 request example matches its table | `"scope": "FULL"` | Type `OVERALL` or `FULL` | `FULL` is an allowed value | Pass |
+| TC-03 | CP-API-01 response example matches its table | `"overall.average": 4.4`, `"percentage": 60.0`, `"starCounts"."5": 71` | number or null; number or null; integer | number; number; integer | Pass |
+| TC-04 | CP-API-01 request and response use the same provider | `providerId` in both examples | Same ID | `0b7f4c2e-…7f40` in both | Pass |
+| TC-05 | CP-API-02: every field has a type | 3 tables (REST parameters, `RatingSummariesRequest`, `RatingSummaries`) | 7 of 7 rows typed | 7 of 7 rows typed | Pass |
+| TC-06 | CP-API-02 request example matches its table | `"providerIds": ["5a1e9c3d-…", "9d2c6b1a-…"]` | array of UUID, 1 to 100 IDs | array of 2 UUIDs | Pass |
+| TC-07 | CP-API-02 response example matches its table, including a provider without reviews | `"overallAverage": null`, `"reviewCount": 0` | number or null; integer | null; integer | Pass |
+| TC-08 | CP-API-02 response lists the requested providers in request order | `items[].providerId` | Same IDs, same order as the request | Same IDs, same order | Pass |
+| TC-09 | CP-API-03: every field has a type | 3 tables (REST parameters, `ReviewsRequest`, `ReviewPage`) | 14 of 14 rows typed | 14 of 14 rows typed (`limit` integer, `cursor` string) | Pass |
+| TC-10 | CP-API-03 request example matches its table | `"limit": 20` | integer, 1 to 50 | integer 20 | Pass |
+| TC-11 | CP-API-03 response example matches its table | `"overall": 5`, `"subcategoryScores": {"SERVICE": 5, …}`, `"nextCursor": "eyJvZmZzZXQiOjIwfQ"` | integer 1 to 5; object or null; string or null | integer; object; string | Pass |
+| TC-12 | Every example is valid JSON | 6 examples (one request and one response per API) | 6 parse without error | 6 parse without error | Pass |
+
+### Negative tests (does the check catch errors?)
+
+Run on a copy of this file with errors added on purpose; the real file is unchanged.
+
+| ID | Error added to the copy | Expected | Actual | Result |
+|---|---|---|---|---|
+| NT-01 | CP-API-01 request example: `"scope": 5` | Check reports a type mismatch on `scope` | `MISMATCH CP-API-01 scope 5 declared OVERALL or FULL` | Pass |
+| NT-02 | CP-API-03 REST parameters: type of `limit` removed | Check reports an untyped row | `UNTYPED CP-API-03 limit` | Pass |
+
+**Summary:** 12 of 12 test cases and 2 of 2 negative tests pass. 70 example values were compared with their declared types and none differ.
