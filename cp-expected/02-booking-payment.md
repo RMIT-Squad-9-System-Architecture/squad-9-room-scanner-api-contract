@@ -4,14 +4,22 @@ Status: **Expected**. CP wrote this from the consumer side. It becomes part of t
 
 CP is the payer team. It supplies the customer, the membership, the selected room, the dates, the quantity and the guest counts, and it collects the payment. PP is the beneficiary team. It owns reservations, the receptionist's approval or cancellation, and payouts (CP section 2.7, PP section 2.6). Neither team runs the whole booking lifecycle alone.
 
-| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | Requirements |
-|---|---|---|---|---|
-| EXP-PP-05 | Price quote | `POST {PP}/bookings/quotes` | `rs.booking.quote.request` and `.response` | PP-DISCOUNT-S02, CP section 2.7.2 ("the selected discount is honored") |
-| EXP-PP-06 | Create booking | `POST {PP}/bookings` | `rs.booking.create.request` and `.response` | CP-BOOK-S01, CP-BOOK-S02, CP-MONEY-M01, CP-MONEY-U01, CP-MONEY-U04, PP-BOOK-S01, PP-BOOK-S02, PP-MONEY-M01, PP-MONEY-U01 |
-| EXP-PP-07 | Customer cancellation | `POST {PP}/bookings/{bookingId}/cancellation` | `rs.booking.cancel.request` and `.response` | CP-MONEY-M03, CP-MONEY-U03, PP-MONEY-M02 |
-| EXP-PP-08 | Booking status | `GET {PP}/bookings/{bookingId}` | REST only | Lets CP repair an order after a missed outcome |
-| EXP-PP-09 | Review eligibility | `GET {PP}/customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | CP-RATING-S01, PP-BOOK-S01 |
-| EXP-PP-10 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | PP-MONEY-S01, PP-MONEY-M03 |
+| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | CP owner | Requirements |
+|---|---|---|---|---|---|
+| EXP-PP-05 | Price quote | `POST {PP}/bookings/quotes` | `rs.booking.quote.request` and `.response` | order-service | PP-DISCOUNT-S02, CP section 2.7.2 ("the selected discount is honored") |
+| EXP-PP-06 | Create booking | `POST {PP}/bookings` | `rs.booking.create.request` and `.response` | order-service | CP-BOOK-S01, CP-BOOK-S02, CP-MONEY-M01, CP-MONEY-U01, CP-MONEY-U04, PP-BOOK-S01, PP-BOOK-S02, PP-MONEY-M01, PP-MONEY-U01 |
+| EXP-PP-07 | Customer cancellation | `POST {PP}/bookings/{bookingId}/cancellation` | `rs.booking.cancel.request` and `.response` | order-service | CP-MONEY-M03, CP-MONEY-U03, PP-MONEY-M02 |
+| EXP-PP-08 | Booking status | `GET {PP}/bookings/{bookingId}` | REST only | order-service | Lets CP repair an order after a missed outcome |
+| EXP-PP-09 | Review eligibility | `GET {PP}/customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | review-service | CP-RATING-S01, PP-BOOK-S01 |
+| EXP-PP-10 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | order-service, through CP-API-04 | PP-MONEY-S01, PP-MONEY-M03 |
+
+At Ultimo order-service produces `rs.booking.quote.request`, `rs.booking.create.request` and `rs.booking.cancel.request`, and consumes their `.response` topics and `rs.booking.outcome`. review-service produces `rs.booking.eligibility.request` and consumes `rs.booking.eligibility.response`.
+
+## Payment gateway (R-03)
+
+The payment gateway is the PayPal sandbox. One shared sandbox platform account holds the escrow, and each team has its own REST app on that account, so PP can release or refund a payment that CP captured. The credentials of each app are environment variables and are never committed.
+
+Squad 9 sends `ESCROW` for every paid booking at Ultimo, because escrow replaces the Medium direct payment and return payout (PP-MONEY-U01). `DIRECT`, `RETURN_PAYOUT` and `payoutReceiver` are kept for Medium and are not used by Squad 9.
 
 ## Flow per level
 
@@ -26,15 +34,15 @@ CP is the payer team. It supplies the customer, the membership, the selected roo
 
 1. CP asks for a quote.
 2. CP charges `total` from the quote through the payment sandbox (CP-MONEY-M01). When the payment fails, CP shows the exact cause and sends nothing to PP.
-3. CP creates the booking with the reference of the captured payment (PP-MONEY-M01).
+3. CP creates the booking with the reference and the capture time of the payment (PP-MONEY-M01, R-02), and the customer's PayPal email as the payout receiver (R-01).
 4. Approval confirms the booking without charging again. A cancellation by the receptionist or by the customer releases the rooms, and PP sends the customer a separate return payout (PP-MONEY-M02). PP reports the cancellation and every change of the payout status to CP (PP-MONEY-M03).
 
 **Ultimo** (`payment.mode` is `ESCROW`)
 
 1. CP asks for a quote.
 2. CP authorizes and captures the payment, and the gateway holds the funds (`CAPTURED_HELD`) before PP reviews the booking (CP-MONEY-U04, PP-MONEY-U01). A failed or incomplete capture is never sent as paid.
-3. CP creates the booking through Kafka (CP-MONEY-U01).
-4. On approval PP releases the held funds to the provider. On cancellation PP refunds them to the customer. PP reports each step on `rs.booking.outcome` (CP-MONEY-U02).
+3. CP creates the booking through Kafka with the capture time (CP-MONEY-U01, R-02).
+4. On approval the escrow stays held. PP releases it to the provider on the check-in day in the branch time zone, or at once when the approval comes on or after that day (PP-MONEY-U01). On cancellation PP refunds the held funds to the customer. PP reports each step on `rs.booking.outcome` (CP-MONEY-U02).
 5. A redundant PP booking instance reads the same topics, so CP keeps the same entry point when the primary instance fails (PP-BOOK-U01).
 
 ## EXP-PP-05 Price quote
@@ -63,7 +71,11 @@ Response `Quote` (200)
 | `quantity` | integer | |
 | `pricePerNight` | Money | |
 | `subtotal` | Money | `pricePerNight × nights × quantity` |
-| `discount` | object or null | `policyId`, `name`, `percentOff` and `amount` (Money); null when no discount applies |
+| `discount` | object or null | Null when no discount applies |
+| `discount.policyId` | string (UUID) | PP discount policy of the room |
+| `discount.name` | string | Shown to the customer |
+| `discount.percentOff` | integer | Percentage taken off `subtotal` |
+| `discount.amount` | Money | See the discount rules below |
 | `total` | Money | `subtotal` minus `discount.amount` |
 | `expiresAt` | timestamp | 15 minutes after the quote was made |
 
@@ -139,14 +151,19 @@ Errors
 | `payment.reference` | string | yes | Gateway payment ID, or the number of the simulated order |
 | `payment.amount` | Money | yes | Equal to the quote `total` |
 | `payment.status` | PaymentStatus | yes | `SIMULATED_ISSUED` for `SIMULATED`, `CAPTURED` for `DIRECT`, `CAPTURED_HELD` for `ESCROW` |
+| `payment.capturedAt` | timestamp or null | yes for `DIRECT` and `ESCROW`; null for `SIMULATED` | Time PayPal confirmed the capture. PP accepts the booking when this time is before the quote's `expiresAt`, even if the request arrives after it (R-02) |
+| `payment.payoutReceiver` | PayoutReceiver or null | yes for `DIRECT`; null for `SIMULATED` and `ESCROW` | Where PP sends the separate return payout on cancellation (R-01, PP-MONEY-M02). CP takes the customer's PayPal email from the payer details that PayPal returns after the capture. Escrow refunds go back to the original payment, so `ESCROW` needs no receiver. Squad 9 does not send `DIRECT` (see "Payment gateway") |
 
 Rules
 
 - `quantity` must not be greater than `adults + children` (CP-BOOK-S02, PP-BOOK-S02). CP checks it in the form and PP checks it again.
 - PP rejects a payment whose status does not match its mode.
+- `payment.gateway` is `PAYPAL` when `mode` is `DIRECT` or `ESCROW`, and `NONE` when `mode` is `SIMULATED` (R-03).
+- `payment.reference` is the PayPal capture ID for `DIRECT` and `ESCROW`, and the number of the simulated order for `SIMULATED`.
 - When PP answers `NOT_ENOUGH_ROOMS` or `QUOTE_EXPIRED` after CP has taken the payment, CP refunds the payment itself, because no booking exists.
+- The request is idempotent by `orderId`. A repeated request returns the stored `Booking` (200) and never holds rooms twice.
 
-Response `Booking` (201)
+Response `Booking` (201; 200 for an idempotent repeat)
 
 | Field | Type | Rule |
 |---|---|---|
@@ -161,9 +178,19 @@ Response `Booking` (201)
 | `checkIn`, `checkOut` | date | |
 | `quantity`, `adults`, `children` | integer | |
 | `total` | Money | |
+| `discount` | object or null | Same shape as in `Quote`, kept for the customer's receipt |
 | `cancelledBy` | CancelledBy or null | |
-| `funds` | object | `movement`, `status`, `amount`, `reference` and `failureReason`, as in CP-API-04 |
+| `cancellationReason` | string or null | Up to 500 characters; set when `status` is `CANCELLED` |
+| `paymentReference` | string | Copy of `payment.reference`, kept after cancellation (PP-MONEY-M03) |
+| `funds` | object | Same fields and rules as in CP-API-04 |
+| `funds.movement` | FundsMovement | |
+| `funds.status` | FundsStatus | `NOT_APPLICABLE` when `movement` is `NONE` |
+| `funds.amount` | Money or null | Null when `movement` is `NONE` |
+| `funds.reference` | string or null | Gateway reference of the payout, release or refund |
+| `funds.failureReason` | string or null | Set when `funds.status` is `FAILED` |
 | `createdAt`, `updatedAt` | timestamp | |
+
+Request example (Ultimo, the mode Squad 9 sends for a paid booking)
 
 ```json
 {
@@ -184,14 +211,18 @@ Response `Booking` (201)
   "adults": 3,
   "children": 1,
   "payment": {
-    "mode": "DIRECT",
-    "gateway": "STRIPE",
-    "reference": "pi_3QxExample0001",
+    "mode": "ESCROW",
+    "gateway": "PAYPAL",
+    "reference": "3C679366HH908993F",
     "amount": { "currency": "USD", "value": "243.00" },
-    "status": "CAPTURED"
+    "status": "CAPTURED_HELD",
+    "capturedAt": "2026-11-30T09:04:40Z",
+    "payoutReceiver": null
   }
 }
 ```
+
+Response example
 
 ```json
 {
@@ -213,7 +244,15 @@ Response `Booking` (201)
   "adults": 3,
   "children": 1,
   "total": { "currency": "USD", "value": "243.00" },
+  "discount": {
+    "policyId": "a3c5e7f9-2b4d-4f6a-8c1e-3d5f7a9b1c24",
+    "name": "Premium 10% off",
+    "percentOff": 10,
+    "amount": { "currency": "USD", "value": "27.00" }
+  },
   "cancelledBy": null,
+  "cancellationReason": null,
+  "paymentReference": "3C679366HH908993F",
   "funds": { "movement": "NONE", "status": "NOT_APPLICABLE", "amount": null, "reference": null, "failureReason": null },
   "createdAt": "2026-11-30T09:05:00Z",
   "updatedAt": "2026-11-30T09:05:00Z"
@@ -225,7 +264,7 @@ Errors
 | Code | HTTP | When |
 |---|---|---|
 | `QUOTE_NOT_FOUND` | 404 | Unknown `quoteId` (R-11) |
-| `QUOTE_EXPIRED` | 410 | |
+| `QUOTE_EXPIRED` | 410 | Quote expired and `payment.capturedAt` is null or after `expiresAt` (R-02) |
 | `QUOTE_MISMATCH` | 422 | Room, dates or quantity differ from the quote |
 | `QUANTITY_EXCEEDS_GUESTS` | 422 | |
 | `PAYMENT_NOT_COMPLETED` | 422 | Payment status does not match the mode |
@@ -251,6 +290,7 @@ Rules
 
 - A customer may cancel while the booking is `PENDING_APPROVAL` or `CONFIRMED` and the check-in date has not been reached.
 - PP cancels the booking, releases the rooms, starts the return payout (Medium) or the escrow refund (Ultimo), and answers with the cancelled booking. Later status changes of the payout or refund arrive through EXP-PP-10.
+- A repeated request for a booking that the same customer has already cancelled returns the stored `Booking` (200), not an error (R-06). order-service may therefore resend a cancellation after a timeout without showing the customer a false error.
 
 Response: `Booking` (200) with `status` `CANCELLED`, `cancelledBy` `CUSTOMER`, and `funds.status` `PENDING`, or `NOT_APPLICABLE` at Simplex.
 
@@ -267,9 +307,10 @@ Errors
 | Code | HTTP | When |
 |---|---|---|
 | `BOOKING_NOT_FOUND` | 404 | |
-| `NOT_BOOKING_OWNER` | 403 | `customerId` is not the customer of the booking |
-| `ALREADY_CANCELLED` | 409 | |
+| `NOT_BOOKING_OWNER` | 403 | `customerId` or `orderId` does not belong to the booking |
 | `CHECK_IN_REACHED` | 422 | The check-in date has been reached |
+
+`ALREADY_CANCELLED` (409) of contract 0.1.0 is removed: a repeat by the same customer is answered by the stored `Booking`, and a request by another customer gets `NOT_BOOKING_OWNER`.
 
 ## EXP-PP-08 Booking status
 
@@ -328,3 +369,41 @@ Example, requested on 2027-01-06 during the stay:
 ## EXP-PP-10 Booking outcome delivery
 
 PP sends an outcome to CP-API-04 at every moment listed in [02-booking-outcomes.md](../cp-provided/02-booking-outcomes.md): approval, cancellation by either side, and every change in the status of a payout, release or refund. At Simplex and Medium PP calls `POST {CP}/booking-outcomes` and retries until CP answers with a 2xx status. At Ultimo PP publishes on `rs.booking.outcome`.
+
+## Contract check
+
+Checked on 2026-11-24 for T01 (TW-M01, TW-U04), covering EXP-PP-05 to EXP-PP-10 in this file and CP-API-04 in [02-booking-outcomes.md](../cp-provided/02-booking-outcomes.md), and the review items R-01, R-02, R-03, R-06 and R-07. The script of the T23 check reads every table with a Type column and every JSON example, together with the tables of [01-shared-types.md](../01-shared-types.md), and compares each example value with the type declared for its field. For this check it also accepts the type `object`, enumerations listed with commas, and array parents such as `bookings[]`. Before this check the fields inside `discount` and `funds` had no rows of their own; each now has a typed row.
+
+### Test cases
+
+| ID | Test | Sample input | Expected | Actual | Result |
+|---|---|---|---|---|---|
+| TC-01 | Every row of every table with a Type column has a type | 8 tables, 88 rows: 74 in this file, 14 in CP-API-04 | 88 of 88 rows typed | 88 of 88 rows typed | Pass |
+| TC-02 | Every JSON example is valid JSON | 7 examples: 6 in this file, 1 in CP-API-04 | 7 parse without error | 7 parse without error | Pass |
+| TC-03 | Every value in an example matches its declared type | `"capturedAt": "2026-11-30T09:04:40Z"`, `"payoutReceiver": null`, `"status": "CAPTURED_HELD"`, `"releasedQuantity": 2` | timestamp or null; PayoutReceiver or null; PaymentStatus; integer or null | 131 values, 0 mismatches | Pass |
+| TC-04 | Every field in an example is declared in a table | All 131 values | 0 undeclared fields | 0 undeclared fields | Pass |
+| TC-05 | R-02: the capture in the EXP-PP-06 example happens before the quote expires | `capturedAt` of EXP-PP-06, `expiresAt` of EXP-PP-05 | Capture earlier | 09:04:40 before 09:15:00 | Pass |
+| TC-06 | R-01: the request example follows the rules of `ESCROW` | `mode`, `gateway`, `status`, `payoutReceiver` | `ESCROW`, `PAYPAL`, `CAPTURED_HELD`, null | Same | Pass |
+| TC-07 | R-03: no CP example uses Stripe | 26 JSON examples in the six files of `cp-expected/` and `cp-provided/` | No `STRIPE`, `pi_` or `acct_` | None found | Pass |
+| TC-08 | R-06: `ALREADY_CANCELLED` is in no error table | Error tables of this file and of PP-API-08 | Absent from both | Absent from both | Pass |
+| TC-09 | R-07: `releasedQuantity` in the CP-API-04 example is an integer equal to the booking's `quantity` | `"releasedQuantity": 2`, `"quantity": 2` | Integer, equal | 2 and 2 | Pass |
+| TC-10 | The `Booking` response table has the same fields as PP-API-07 | Top-level fields of both tables | Same set | 20 of 20 the same | Pass |
+| TC-11 | `BookingRequest` has the same payment rows as PP-API-07, in the same order | `payment.*` rows of both tables | Same 7 rows | Same 7 rows | Pass |
+| TC-12 | `paymentReference` of the response example copies `payment.reference` of the request | `3C679366HH908993F` | Equal | Equal | Pass |
+| TC-13 | No `payee` field: Squad 9 pays by escrow only (see "Payment gateway") | This file and CP-API-04 | Absent | Absent | Pass |
+
+### Negative tests (does the check catch errors?)
+
+Run on copies of the files with errors added on purpose; the real files are unchanged.
+
+| ID | Error added to the copy | Expected | Actual | Result |
+|---|---|---|---|---|
+| NT-01 | EXP-PP-06 request example: `"capturedAt": "2026-11-30 09:04"` | Type mismatch on `capturedAt` | `payment.capturedAt = "2026-11-30 09:04" declared timestamp or null` | Pass |
+| NT-02 | EXP-PP-06 request table: type of `payment.capturedAt` removed | Untyped row | `payment.capturedAt` reported as untyped | Pass |
+| NT-03 | CP-API-04 example: `"releasedQuantity": "2"` | Type mismatch | `inventory.releasedQuantity = "2" declared integer or null` | Pass |
+| NT-04 | EXP-PP-06 request example: `"status": "CAPTURED_HOLD"` | Not a `PaymentStatus` value | `payment.status = "CAPTURED_HOLD" declared PaymentStatus` | Pass |
+| NT-05 | EXP-PP-05 response example: a `payee` object added | Undeclared field | `payee` reported as undeclared | Pass |
+| NT-06 | EXP-PP-06 response example: `funds.status` set to `PENDING_APPROVAL` | Not a `FundsStatus` value | `funds.status = "PENDING_APPROVAL" declared FundsStatus` | Pass |
+| NT-07 | EXP-PP-06 request example: `"capturedAt": "2026-11-30T09:16:10Z"` | TC-05 fails | Capture after `expiresAt` reported | Pass |
+
+**Summary:** 13 of 13 test cases and 7 of 7 negative tests pass.

@@ -156,6 +156,8 @@ Why PP needs the two fields
 - `payoutReceiver`: PP-MONEY-M02 forbids using the refund API of the original payment at Medium. A separate provider-to-customer payout needs a receiver, and only CP knows the customer's payment identity. It is not card data, so data minimisation holds.
 - `capturedAt`: PP accepts a paid booking whose quote expired **after** the capture, as long as the capture happened before `expiresAt`. This removes the race in which a customer pays at minute 14 and the booking arrives at minute 16, and saves CP a refund.
 
+Squad 9 sends `ESCROW` for every paid booking at Ultimo, because escrow replaces the Medium direct payment and return payout (PP-MONEY-U01). `DIRECT`, `RETURN_PAYOUT` and `payoutReceiver` are kept for Medium and are not used by Squad 9.
+
 Rules
 
 - `quantity ≤ adults + children` (PP-BOOK-S02, CP-BOOK-S02). CP checks it in the form and PP checks it again; direct calls that bypass CP's form are rejected.
@@ -474,4 +476,4 @@ Example: the same booking checks in on 2026-12-20 in a Vietnamese branch. PP rel
 | 4. Payout | PP | Provider moves released funds to its bank account (sandbox), shown in the PP frontend only |
 | 5. Refund | PP | Booking cancelled by either side; held funds return to the customer |
 
-Both teams use the same payment-gateway sandbox platform account, each with its own restricted key, so PP can release or refund a payment that CP captured. The keys are environment variables, never committed (open item: gateway choice).
+Both teams use the same PayPal sandbox platform account, each with its own REST app, so PP can release or refund a payment that CP captured (R-03). The credentials are environment variables, never committed.

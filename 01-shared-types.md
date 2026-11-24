@@ -20,6 +20,8 @@ Status: proposed by CP, agreed by PP with the additions marked "proposed by PP" 
 | `RatingSubcategory` | `SERVICE`, `FRIENDLINESS`, `ROOM` | CP-RATING-M01 |
 | `StarGroup` | `STARS_1_2`, `STARS_3`, `STARS_4_5` | CP-RATING-M02 |
 
+Squad 9 sends `ESCROW` for every paid booking at Ultimo, because escrow replaces the Medium direct payment and return payout (PP-MONEY-U01). `DIRECT`, `RETURN_PAYOUT` and `payoutReceiver` are kept for Medium and are not used by Squad 9. The squad's payment gateway is `PAYPAL` (R-03); `STRIPE` stays in `PaymentGateway` so that the enumeration does not change.
+
 The two SRS name different services. CP-SEARCH-S02 lists Free WiFi, Private Bathroom, Air-conditioning and Facilities for Disabled Guests, while PP-ROOM-S06 lists Free WiFi, Kitchen, Washing Machine and Pets Allowed. `Amenity` holds all seven values so that both documents are satisfied.
 
 ## Objects
@@ -82,9 +84,9 @@ Values are copied from CP-API-02. PP shows them and never calculates them.
 | `reviewCount` | integer | Number of active reviews |
 | `asOf` | timestamp | When CP calculated the values |
 
-### PayoutReceiver (proposed by PP, R-01)
+### PayoutReceiver (proposed by PP, R-01, accepted by CP)
 
-Where PP sends the separate return payout of a cancelled `DIRECT` booking (PP-MONEY-M02). Sent by CP in PP-API-07.
+Where PP sends the separate return payout of a cancelled `DIRECT` booking (PP-MONEY-M02). Sent by CP in PP-API-07. Kept for Medium and not used by Squad 9, which sends `ESCROW` for every paid booking at Ultimo.
 
 | Field | Type | Rule |
 |---|---|---|
