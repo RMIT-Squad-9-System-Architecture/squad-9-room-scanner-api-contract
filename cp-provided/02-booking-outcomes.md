@@ -12,9 +12,9 @@ PP tells CP what happened to a booking. CP uses the outcome to email the custome
 
 | `type` | Sent when | `status` | `funds.movement` |
 |---|---|---|---|
-| `BOOKING_CONFIRMED` | The receptionist approves the booking | `CONFIRMED` | `NONE` at Simplex and Medium; `ESCROW_RELEASE` at Ultimo |
+| `BOOKING_CONFIRMED` | The receptionist approves the booking | `CONFIRMED` | `NONE` at every level; at Ultimo the escrow stays held until the check-in day |
 | `BOOKING_CANCELLED` | The receptionist cancels, or PP completes a customer cancellation (EXP-PP-07) | `CANCELLED` | `NONE` at Simplex; `RETURN_PAYOUT` at Medium; `ESCROW_REFUND` at Ultimo |
-| `FUNDS_UPDATED` | The payout, release or refund of a booking changes status | Current booking status | Same as the outcome that started the movement |
+| `FUNDS_UPDATED` | The payout, release or refund of a booking changes status | Current booking status | `ESCROW_RELEASE` when PP releases the escrow on the check-in day; otherwise the movement started by the cancellation |
 
 ## Request `BookingOutcome`
 
@@ -76,4 +76,4 @@ Errors
 
 - `BOOKING_CONFIRMED`: marks the order as confirmed and emails the customer.
 - `BOOKING_CANCELLED`: marks the order as cancelled and sends the customer a real-time in-app notification.
-- `FUNDS_UPDATED`: updates the payout or refund status shown on the order, including `failureReason` when it failed.
+- `FUNDS_UPDATED`: updates the payout, release or refund status shown on the order, including `failureReason` when it failed.

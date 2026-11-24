@@ -29,7 +29,8 @@ stateDiagram-v2
 | Transition | Rooms | Funds movement by level | Outcome sent (PP-API-11) |
 |---|---|---|---|
 | Create | Held | None; CP has already issued the simulated order (Simplex), captured (Medium) or captured-held (Ultimo) the payment | None; the synchronous response is the result |
-| Approve | Stay held | Simplex: simulated order completed. Medium: nothing, no second charge (PP-MONEY-M01). Ultimo: escrow **release** to the provider (PP-MONEY-U01) | `BOOKING_CONFIRMED` |
+| Approve | Stay held | Simplex: simulated order completed. Medium: nothing, no second charge (PP-MONEY-M01). Ultimo: the escrow stays held. PP releases it to the provider on the check-in day in the branch time zone, or at once when the approval comes on or after that day (PP-MONEY-U01) | `BOOKING_CONFIRMED` |
+| Check-in day (Ultimo) | No change | Escrow **release** to the provider (PP-MONEY-U01) | `FUNDS_UPDATED` |
 | Cancel | Released | Simplex: simulated order cancelled. Medium: separate **return payout** from the provider's account to the customer (PP-MONEY-M02). Ultimo: escrow **refund** of the held payment | `BOOKING_CANCELLED` |
 | Funds status change | No change | `PENDING` → `SUCCEEDED` or `FAILED` | `FUNDS_UPDATED` |
 
@@ -403,7 +404,7 @@ PP sends a `BookingOutcome` to CP-API-04 at every moment listed in [cp-provided/
 | Simplex, Medium | `POST {CP}/booking-outcomes` with `Idempotency-Key` = `outcomeId` | PP writes each outcome to an outbox table in the same transaction as the booking change. A relay sends it and retries after 1 s, 5 s, 30 s, 2 min and 10 min until CP answers 2xx. After the last retry the outcome stays in the outbox and is listed on the PP operations page; CP can also repair through PP-API-09. |
 | Ultimo | PP publishes on `rs.booking.outcome`, key `bookingId`, envelope `correlationId` = `outcomeId` | The same outbox relay publishes to Kafka with `acks=all`. The key keeps all outcomes of one booking in order. |
 
-Example: escrow released after approval at Ultimo.
+Example: approval at Ultimo. The escrow stays held until the check-in day, so the outcome moves no funds.
 
 ```json
 {
@@ -422,13 +423,43 @@ Example: escrow released after approval at Ultimo.
     "cancelledBy": null,
     "reason": null,
     "funds": {
-      "movement": "ESCROW_RELEASE",
-      "status": "PENDING",
-      "amount": { "currency": "USD", "value": "243.00" },
+      "movement": "NONE",
+      "status": "NOT_APPLICABLE",
+      "amount": null,
       "reference": null,
       "failureReason": null
     },
     "occurredAt": "2026-12-01T03:20:00Z"
+  }
+}
+```
+
+Example: the same booking checks in on 2026-12-20 in a Vietnamese branch. PP releases the escrow at the start of that day in `Asia/Ho_Chi_Minh` and reports the release.
+
+```json
+{
+  "messageId": "e9d13e1c-8d92-4a75-8e2c-24cd80eab36d",
+  "correlationId": "0b989dda-9df3-4532-956b-75247cc4dfff",
+  "type": "BookingOutcome",
+  "version": 1,
+  "source": "PP",
+  "sentAt": "2026-12-19T17:00:09Z",
+  "payload": {
+    "outcomeId": "0b989dda-9df3-4532-956b-75247cc4dfff",
+    "type": "FUNDS_UPDATED",
+    "bookingId": "2e8b5f1c-6a3d-4b9e-8f7a-1c4d9e2b6a50",
+    "orderId": "4c9e2a7f-3d1b-4f8e-a6c2-9b0d5e1f7a38",
+    "status": "CONFIRMED",
+    "cancelledBy": null,
+    "reason": null,
+    "funds": {
+      "movement": "ESCROW_RELEASE",
+      "status": "SUCCEEDED",
+      "amount": { "currency": "USD", "value": "243.00" },
+      "reference": "8KQ2M7XW4RTPL",
+      "failureReason": null
+    },
+    "occurredAt": "2026-12-19T17:00:06Z"
   }
 }
 ```
@@ -439,7 +470,7 @@ Example: escrow released after approval at Ultimo.
 |---|---|---|
 | 1. Authorize | CP | Customer confirms the quote |
 | 2. Capture | CP | Before PP-API-07; funds held by the platform account (`CAPTURED_HELD`) |
-| 3. Release or transfer | PP | Receptionist approves; funds move to the provider's sandbox account |
+| 3. Release or transfer | PP | On the check-in day of an approved booking; funds move to the provider's sandbox account |
 | 4. Payout | PP | Provider moves released funds to its bank account (sandbox), shown in the PP frontend only |
 | 5. Refund | PP | Booking cancelled by either side; held funds return to the customer |
 
