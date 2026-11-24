@@ -35,7 +35,7 @@ When CP books a partner room, or when the PMS forwards a partner guest's booking
 
 ## Schema impact on the squad APIs
 
-Draft 0.2.0 added an optional `origin` object (schema version 2) to PP search and booking responses so that CP could tell partner rooms from local rooms. Because CP now reads partner rooms from the PMS itself, **PP responses no longer carry partner rooms and do not need `origin`**. The `Origin` type in [01-shared-types.md](../01-shared-types.md) is kept only as PP's proposal for the two-squad PMS listing schema, where every listing must name its owning squad.
+Draft 0.2.0 added an optional `origin` object (schema version 2) to PP search and booking responses so that CP could tell partner rooms from local rooms. Because CP now reads partner rooms from the PMS itself, **PP responses no longer carry partner rooms and do not need `origin`**. PP's `origin` fields (`platform`, `squadCode`, `pmsListingId`) move to the two-squad PMS contract as a proposal for its listing schema, where every listing must name its owning squad. This squad contract no longer defines an `Origin` type. Example of a shared listing under that proposal:
 
 ```json
 {
@@ -44,7 +44,7 @@ Draft 0.2.0 added an optional `origin` object (schema version 2) to PP search an
   "name": "Canal View Double",
   "roomType": "DOUBLE_BED",
   "pricePerNight": { "currency": "USD", "value": "60.00" },
-  "origin": { "platform": "PARTNER", "squadCode": "SQUAD-WE", "pmsListingId": "pms-lst-000781" }
+  "origin": { "platform": "PARTNER", "squadCode": "SQUAD-10", "pmsListingId": "pms-lst-000781" }
 }
 ```
 

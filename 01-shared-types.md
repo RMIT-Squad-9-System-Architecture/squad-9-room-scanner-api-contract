@@ -94,13 +94,3 @@ Where PP sends the separate return payout of a cancelled `DIRECT` booking (PP-MO
 ```json
 { "type": "PAYPAL_EMAIL", "value": "linh_nguyen@sandbox.example" }
 ```
-
-### Origin (proposed by PP, Ultimo PMS)
-
-Proposed for the listing schema of the two-squad PMS contract; absent means `LOCAL`. Since draft 0.2.1 it is **not** added to PP search or booking responses, because CP reads partner rooms from the PMS directly (Forum Discussion 02). Defined in [pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md).
-
-| Field | Type | Rule |
-|---|---|---|
-| `platform` | `LOCAL` or `PARTNER` | |
-| `squadCode` | string or null | Partner squad owning the room |
-| `pmsListingId` | string or null | PMS listing identifier |
