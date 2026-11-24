@@ -76,11 +76,11 @@ Mechanisms: idempotent state changes by `orderId`, `cancel-{bookingId}`, `outcom
 
 ## 6. Extensibility
 
-Mechanisms: Kafka envelope `version` and `type`; additive optional fields that consumers must ignore when unknown; enumerations shared in [01-shared-types.md](01-shared-types.md); separate topic per request type; level-specific behaviour selected by `payment.mode` and `matchMode`, not by new endpoints; PMS support added as schema version 2 ([pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md)).
+Mechanisms: Kafka envelope `version` and `type`; additive optional fields that consumers must ignore when unknown; enumerations shared in [01-shared-types.md](01-shared-types.md); separate topic per request type; level-specific behaviour selected by `payment.mode` and `matchMode`, not by new endpoints; PMS support added without changing the squad APIs: CP and PP each connect to the PMS directly ([pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md), draft 0.2.1).
 
 | | Concrete example |
 |---|---|
-| Advantage 1 | Partner-platform rooms are added by one optional `origin` field and envelope version 2; version 1 consumers keep working unchanged. |
+| Advantage 1 | Partner-platform rooms were added without touching PP-API-02 to PP-API-07: CP reads and books them from the PMS (PP-API-13), so existing PP search and booking consumers keep working unchanged. |
 | Advantage 2 | Escrow was added to booking by a new `PaymentMode` value `ESCROW` and new `FundsMovement` values, with the same PP-API-07 and CP-API-04. |
 | Limitation 1 | Adding an enumeration value (a new amenity or room type) is not backward compatible for a consumer that validates strictly; both teams must deploy the new value first. |
 | Limitation 2 | Reusing one topic for two requests (`rs.search.rooms.request` for listings and room details) saves topics but couples them: a schema change for one affects the other. |
