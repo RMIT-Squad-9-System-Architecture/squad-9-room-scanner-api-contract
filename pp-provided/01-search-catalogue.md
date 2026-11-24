@@ -107,7 +107,7 @@ Response `ProviderSearchResponse` (REST 200 body and Kafka payload)
 | `providerId` | string (UUID) | |
 | `name` | string | Provider name |
 | `category` | ProviderCategory | |
-| `logoUrl` | string (URL) or null | Resized provider logo (PP-PROFILE-M01, PP-SEARCH-S02) |
+| `logoUrl` | string (URL) or null | Resized provider logo (PP-PROFILE-M01, PP-SEARCH-S02). Public URL in PP's object storage. It does not expire, so CP may cache it and keep it in stored orders and event suggestions |
 | `branches` | BranchRef[] | Branches in `cityCode` that have matching rooms |
 | `roomTypes` | RoomType[] | Offered room types of the matching rooms |
 | `amenities` | Amenity[] | Amenities of the matching rooms |
@@ -267,7 +267,7 @@ Response `RoomListingsResponse`
 | `availableQuantity` | integer | For the requested stay, or the listed quantity when no dates are given |
 | `pricePerNight` | Money | Before any discount |
 | `premiumDiscount` | DiscountPolicy or null | Active policy of this room (PP-DISCOUNT-S01) |
-| `imageUrls` | string (URL)[] | 1 to 10 images; the first is the cover (PP-ROOM-S05) |
+| `imageUrls` | string (URL)[] | 1 to 10 images; the first is the cover (PP-ROOM-S05). Public URLs in PP's object storage. They do not expire, so CP may cache them and keep them in stored orders |
 
 Example: `GET {PP}/providers/0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40/rooms?cityCode=VN-DAD&checkIn=2026-12-24&checkOut=2026-12-27&rooms=2`
 

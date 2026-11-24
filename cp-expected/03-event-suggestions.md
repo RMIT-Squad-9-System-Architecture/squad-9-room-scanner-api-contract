@@ -40,7 +40,7 @@ The Simplex 200 body, the Medium WebSocket message and the Ultimo payload all ha
 | `providerName` | string | Accommodation provider's name |
 | `branchName` | string | Name of the property in the event city |
 | `category` | ProviderCategory | Provider type |
-| `logoUrl` | string (URL) or null | |
+| `logoUrl` | string (URL) or null | Public URL in PP's object storage. It does not expire, so CP may cache it and keep it in stored orders and event suggestions |
 | `pricePerNight` | Money | Lowest price per night among its available rooms in the city |
 | `overallRating` | number or null | Taken from CP-API-02 |
 | `reviewCount` | integer | Copied from PP's rating snapshot of CP-API-02; tie-breaker of the ranking and shown next to the rating (CP-EVENT-M03) |
