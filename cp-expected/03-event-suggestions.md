@@ -127,6 +127,50 @@ Two months are counted as 60 days, which matches the example in the Customer Por
 | Tim | 2027-04-12 | 2027-02-15 | 2027-02-11 | Immediately, on 2027-02-15 |
 | Andy | 2027-04-12 | 2026-12-12 | 2027-02-11 | 2027-02-11 00:00 Asia/Ho_Chi_Minh (2027-02-10T17:00:00Z) |
 
+### Dead-letter topic `rs.event.favorite.dlt`
+
+At Ultimo, PP does not answer an invalid favorite with an error message. It logs the favorite, publishes it on `rs.event.favorite.dlt`, and publishes nothing on `rs.event.notification`. PP creates this topic and reads it. CP does not consume it. Key: `eventId`. In the envelope of [00-conventions.md](../00-conventions.md) section 8.2, `type` is `RejectedEventFavorite`, `source` is `PP`, `correlationId` is the `favoriteId`, and `replyTo`, `attempt` and `status` are absent.
+
+| Field | Type | Rule |
+|---|---|---|
+| `rejectedAt` | timestamp | When PP rejected the favorite |
+| `error` | object | `code`, `message`, `retryable`, `details` as in conventions section 6; `code` is `INVALID_EVENT`, `UNKNOWN_CITY` or `EVENT_ENDED`; `retryable` is false |
+| `original` | EventFavorite or null | The message as received; null if it could not be parsed |
+
+```json
+{
+  "messageId": "9a4d1f7c-3e2b-4b6a-8c5d-0e7f1a2b3c4d",
+  "correlationId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84",
+  "type": "RejectedEventFavorite",
+  "version": 1,
+  "source": "PP",
+  "sentAt": "2027-02-15T09:12:44Z",
+  "payload": {
+    "rejectedAt": "2027-02-15T09:12:44Z",
+    "error": {
+      "code": "INVALID_EVENT",
+      "message": "event.endDate (2027-04-10) is before event.startDate (2027-04-12).",
+      "retryable": false,
+      "details": { "field": "event.endDate" }
+    },
+    "original": {
+      "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84",
+      "action": "ADDED",
+      "event": {
+        "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
+        "name": "Hung King's Temple Festival",
+        "summary": "Annual festival at the Hung Temple with processions and folk games.",
+        "city": { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+        "startDate": "2027-04-12",
+        "endDate": "2027-04-10"
+      },
+      "favoritedAt": "2027-02-15T09:00:00Z",
+      "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-VTR"
+    }
+  }
+}
+```
+
 ## Owners on the CP side
 
 | Interface | CP service | Role |
@@ -136,3 +180,4 @@ Two months are counted as 60 days, which matches the example in the Customer Por
 | `GET {PP}/event-suggestions/{favoriteId}` | premium-service | Calls it to recover a missed message |
 | `rs.event.favorite` | premium-service | Produces `EventFavorite` |
 | `rs.event.notification` | premium-service | Consumes `EventSuggestion` |
+| `rs.event.favorite.dlt` | none | Created and read by PP |
