@@ -16,7 +16,7 @@ Status: **Proposed by PP, Ultimo only. Revised 2026-11-24 (draft 0.2.1) and agre
 | Publishing rooms to the PMS | PP | Only rooms of providers whose PMS subscription is active (PP-PMS-S02). Expiry withdraws them from the PMS within one scheduler run (1 minute) |
 | Ratings and reviews shown with shared rooms | **CP** | CP's review-service answers the PMS's requests for the rating summaries of shared providers and for the reviews of one provider, over Kafka and in the same way it answers PP (CP-API-02, CP-API-03). PP does not attach a `RatingSummary` to the listings it publishes. Agreed by CP and PP (CP K57, PP PM8), pending Squad 10 |
 | Reading partner-platform rooms | **CP** | CP's search service reads the rooms shared by the partner squad from the PMS over Kafka (BE-U09, Forum Discussion 02). PP search APIs (PP-API-02 to PP-API-05) keep returning this squad's rooms only |
-| Booking a partner-platform room | **CP** | CP's order service quotes, books and cancels partner rooms through the PMS. PP is not on this path |
+| Booking a partner-platform room | **CP** | CP's order service quotes, books and cancels partner rooms through the PMS, takes the payment and refunds it (see the squad positions below). PP is not on this path |
 | Booking a room of this squad from a partner platform | PP | The PMS forwards the booking to PP, which holds the reservation like any other booking (PP-BOOK-S02); the receptionist decides; PP returns the decision to the PMS. PP stays authoritative for its reservations (PP SRS 2.6) |
 | Customer-facing search, booking UI and reviews | CP | Unchanged for local rooms; CP marks partner rooms in its own UI |
 
@@ -56,8 +56,8 @@ Both teams of this squad agree on these positions. They become rules once Squad 
 - **Room data:** the PMS keeps a copy of the shared rooms and answers searches itself. It forwards each booking of a shared room to the Provider Portal that owns the room, which confirms or rejects it (CP K37, PP PQ-12).
 - **Partner guest booking a room of this squad:** the partner squad collects the payment through its own gateway. PP records the booking with the payment mode `PARTNER_COLLECTED` and holds no escrow for it (PP PQ-13). The value is defined in the two-squad PMS contract, not in the `PaymentMode` of this contract. Cancellation follows the rules of the squad that collected the payment.
 - **Ratings and reviews:** CP answers the PMS with rating summaries and reviews, as the responsibility split above says (CP K57, PP PM8).
+- **CP customer booking a partner room:** the customer pays on CP, into this squad's PayPal platform account, and the partner squad records the booking without escrow. When the partner squad rejects or cancels the booking, CP's order service refunds its own capture; this is the one exception to PP owning escrow refunds (README, responsibility boundaries). No money reaches the partner's provider inside the system, because the PMS carries no PayPal accounts; the two squads settle outside the sandbox. Cancellation follows the rules of this squad, which collected the payment (CP K63, PP PM13).
 
 ## Open items for the two-squad contract
 
 - PMS message schemas, topic names and identifiers.
-- Payment for a CP customer booking a partner room: CP sets this in its PMS plan (CP task T64, due 2026-11-26). PP proposes that CP collects and refunds, with no escrow on the partner squad's side (PP PM13).
