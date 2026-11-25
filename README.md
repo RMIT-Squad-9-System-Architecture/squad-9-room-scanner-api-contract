@@ -4,7 +4,7 @@ API contract between the two subsystems of the RoomScanner squad: **Customer Por
 
 | Item | Value |
 |---|---|
-| Version | 0.2.0 (draft, PP side added, awaiting CP review) |
+| Version | 1.0.0 |
 | Milestone | Milestone 1, due 2026-12-04 18:00 |
 | Contract due | 2026-11-20 18:00 (TW-S06: Friday of week N-2) |
 | Next version due | 2027-01-01 18:00, for Milestone 2 |
@@ -139,3 +139,4 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | 0.1.0   | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs                                                                        |
 | 0.2.0   | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
 | 0.2.1 (draft) | 2026-11-24 | PP-API-13 revised after Forum Discussion 02: CP connects to the PMS directly to read and book partner rooms; `origin` no longer added to PP responses. City list cached in memory instead of Redis (search pages stay in Redis). Extensibility example in `03-quality-attributes.md` aligned with the PMS change. Pending CP review |
+| 1.0.0 | 2026-11-25 | CP answers PP's review of 0.1.0 (R-01 to R-12) and includes PP's draft 0.2.1 with the changes both teams agreed on 24/11 (X1 to X11): escrow only at Ultimo, released on the check-in day; PayPal as the payment gateway; room images and logos at public URLs that do not expire; the 12 squad cities; the `Origin` type moved to the PMS contract; Kafka topics named by their owner on one broker; search and gateway changes; review shard key `providerId`; event suggestion changes; partner rate limits on both sides. The README names Squad 10 as the PMS partner, and `pp-provided/04-cross-ecosystem-pms.md` records the squad's PMS positions, pending Squad 10, with CP answering the PMS on ratings and reviews |
