@@ -31,10 +31,12 @@ These rules define every number CP returns.
 CP's review-service stores reviews in several PostgreSQL shards and reads only the shards relevant to each request (CP-RATING-U02).
 
 - **Shard key:** `providerId`. Every rating request from PP (CP-API-01, CP-API-02, CP-API-03) already carries it, so CP knows the target shard before it queries any review data.
-- **Shard lookup:** a `provider_directory` table (`providerId` → `shardId`) in the Review Routing Database of review-service is the source of truth, cached in Redis. On a Redis miss, CP reads the table and refills the cache; it never scans the shards to find a provider. When a provider receives its first review, CP assigns it to the shard that currently holds the fewest active reviews and records the mapping. To rebalance, CP copies one provider's reviews to another shard and then updates that provider's row; no other provider moves.
-- **One provider (CP-API-01, CP-API-03):** CP reads exactly one shard. A provider with no row in `provider_directory` has no reviews yet, so CP returns zero counts and null averages (or an empty page) without reading any shard.
-- **Many providers (CP-API-02):** CP looks up the shard of each `providerId`, groups the IDs by shard, and sends one query to each shard that holds at least one of them. Shards holding none of the requested providers are not queried. CP merges the results back into request order; providers without a row are returned with `reviewCount` 0.
-- **Archived reviews:** each shard has an `archived_review` table next to its active `review` table. Deleting a review moves it to the archive of the same shard in one transaction, keeping its `reviewId` and references (CP-RATING-S04). Statistics and review lists read only the active table, so archived reviews never appear in any response.
+- **Shard lookup:** a provider directory in review-service's routing database maps each `providerId` to its shard. It is the source of truth and is cached in Redis. On a Redis miss, CP reads the directory and refills the cache; it never scans the shards to find a provider. When a provider receives its first review, CP assigns it to the shard that currently holds the fewest active reviews and records the mapping. To rebalance, CP copies one provider's reviews to another shard and then updates that provider's directory entry; no other provider moves.
+- **One provider (CP-API-01, CP-API-03):** CP reads exactly one shard. A provider with no directory entry has no reviews yet, so CP returns zero counts and null averages (or an empty page) without reading any shard.
+- **Many providers (CP-API-02):** CP looks up the shard of each `providerId`, groups the IDs by shard, and sends one query to each shard that holds at least one of them. Shards holding none of the requested providers are not queried. CP merges the results back into request order; providers without a directory entry are returned with `reviewCount` 0.
+- **Archived reviews:** deleting a review moves it to an archive in the same shard in one transaction, keeping its `reviewId` and references (CP-RATING-S04). Statistics and review lists read only active reviews, so archived reviews never appear in any response.
+
+Table names, database names and the number of shards are internal to CP. CP can change them without changing this contract.
 
 ## CP-API-01 Rating statistics of one provider
 
