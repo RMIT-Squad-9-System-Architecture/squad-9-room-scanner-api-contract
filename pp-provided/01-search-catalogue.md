@@ -80,6 +80,8 @@ The squad chose Vietnam and Thailand, in the South-eastern Asia sub-region of AP
 
 A city is a first-level administrative unit (a province or a city at that level), so a destination belongs to the city of its province: Viet Tri is in `VN-PTO`, Da Lat in `VN-DLI` and Pattaya in `TH-CBI`.
 
+Errors: `LOCATIONS_UNAVAILABLE` (503) when the service that serves the city list has no healthy instance or its circuit is open; `retryable` is true.
+
 ## PP-API-02 Provider search
 
 **REST**: `GET {PP}/providers` with the request fields as query parameters; lists are comma-separated.

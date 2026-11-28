@@ -26,7 +26,7 @@ The cities of the squad's sub-region where providers can create branches (PP-ROO
 
 **REST**: `GET {PP}/locations/cities`
 
-**City code rule (review R-04, accepted by CP).** `cityCode` matches `^[A-Z]{2}-[A-Z]{3}$`: the ISO-3166-1 alpha-2 code of the country, a hyphen, and three uppercase letters, for example `VN-SGN`. PP routes a search to the shard of the country from this prefix without a lookup (PP-SEARCH-U01). The squad's two countries are Thailand (`TH`) and Vietnam (`VN`). The list of cities is still an open item in the README.
+**City code rule (review R-04, accepted by CP).** `cityCode` matches `^[A-Z]{2}-[A-Z]{3}$`: the ISO-3166-1 alpha-2 code of the country, a hyphen, and three uppercase letters, for example `VN-SGN`. PP routes a search to the shard of the country from this prefix without a lookup (PP-SEARCH-U01). The squad's two countries are Thailand (`TH`) and Vietnam (`VN`). On 24 November 2026 both teams agreed on 12 cities, listed under PP-API-01.
 
 Response (200)
 
@@ -48,6 +48,8 @@ Response (200)
   ]
 }
 ```
+
+Errors: `LOCATIONS_UNAVAILABLE` (503) when the service that serves the city list has no healthy instance or its circuit is open; `retryable` is true.
 
 ## EXP-PP-02 Provider search
 
