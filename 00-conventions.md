@@ -33,7 +33,7 @@ Each subsystem issues one API key to its partner. Keys are kept in environment v
 
 - A missing or unknown key returns `401 Unauthorized`.
 - A known partner calling an endpoint it is not allowed to use returns `403 Forbidden`.
-- On Kafka each subsystem connects with its own SASL/SCRAM user. Topic ACLs let a subsystem write only the topics it produces and read only the topics it consumes ([02-kafka-topics.md](02-kafka-topics.md)).
+- On Kafka each service of a subsystem connects with its own SASL/SCRAM user over TLS (`SASL_SSL`). Topic ACLs let each user write only the topics its service produces and read only the topics its service consumes ([02-kafka-topics.md](02-kafka-topics.md)). The producer quotas that each subsystem's users share are in section 4 of [03-quality-attributes.md](03-quality-attributes.md).
 
 ## 4. Data formats
 
@@ -110,7 +110,7 @@ Requests that change state send an `Idempotency-Key` header. The supplier stores
 
 Request/response pairs are named `rs.<domain>.<action>.request` and `rs.<domain>.<action>.response`. One-way messages are named `rs.<domain>.<event>`.
 
-Topics shared by the two teams start with `rs.`. Each team's internal topics start with `cp.` or `pp.`, for example `cp.membership.changed`, and the other team's SASL user has no access to them. Topics with the shared PMS are named in the two-squad PMS contract.
+Topics shared by the two teams start with `rs.`. Each team's internal topics start with `cp.` or `pp.`, for example `cp.membership.changed`, and no SASL user of the other team has access to them. Topics with the shared PMS are named in the two-squad PMS contract.
 
 ### 8.2 Envelope
 

@@ -46,7 +46,7 @@ Mechanisms: Redis caches (cities 24 h, search pages 60 s, rating snapshots 10 mi
 
 ## 4. Security
 
-Mechanisms: partner API key per subsystem with `401`/`403` (INT-M03); HTTPS at Medium and above; SASL/SCRAM users and topic ACLs on Kafka; ownership checks (`NOT_BOOKING_OWNER`); data minimisation (no passwords, passports, cards or provider credentials cross the boundary; `favoriteId` is opaque); idempotency keys; partner rate limits.
+Mechanisms: partner API key per subsystem with `401`/`403` (INT-M03); HTTPS at Medium and above; SASL/SCRAM users over TLS and topic ACLs on Kafka; ownership checks (`NOT_BOOKING_OWNER`); data minimisation (no passwords, passports, cards or provider credentials cross the boundary; `favoriteId` is opaque); idempotency keys; partner rate limits.
 
 Partner rate limits applied by the PP API Gateway (BE-U04), agreed by CP (review R-12)
 
@@ -55,6 +55,14 @@ Partner rate limits applied by the PP API Gateway (BE-U04), agreed by CP (review
 | Per partner key, search APIs (PP-API-01 to PP-API-05) | 50 requests | 1 second, sliding | `429 RATE_LIMITED`, `Retry-After` in seconds |
 | Per partner key, booking APIs (PP-API-06 to PP-API-10) | 10 requests | 1 second, sliding | `429 RATE_LIMITED` |
 | Per partner key, event suggestions | 5 requests | 1 second, sliding | `429 RATE_LIMITED` |
+
+At Ultimo, CP's messages go straight into the topics that PP consumes (the two `rs.search.*.request` topics, the four `rs.booking.*.request` topics, the three `rs.rating.*.response` topics and `rs.event.favorite`), so they never pass the PP API Gateway. PP limits them with Kafka client quotas on CP's SASL/SCRAM users (conventions section 3), proposed by PP and agreed by CP.
+
+| Scope | Threshold | Window | When exceeded |
+|---|---|---|---|
+| Every message produced by CP's SASL users, on every topic they write, counted on each broker | `producer_byte_rate` set per user; together at most 1,048,576 bytes (1 MiB) per second | Kafka's default quota window: 11 samples of 1 second | The broker rejects nothing. It returns a throttle time to CP's producer and stops reading from that connection until the time has passed, so CP's messages wait in its producer buffer and arrive later |
+
+The largest of CP's flows is rating summary responses: 25 requests per second, each for up to 100 providers of about 130 bytes, is about 0.3 MB per second. With rating statistics, reviews and CP's own requests, CP's peak is about 0.6 MB per second, below the 1 MiB total.
 
 Partner rate limits applied by CP to PP (BE-U04), proposed by CP
 
@@ -68,13 +76,13 @@ At Simplex and Medium, PP's calls reach CP through the CP API Gateway at `{CP_GA
 | Per partner key, rating statistics and reviews (CP-API-01, CP-API-03) | 10 requests | 1 second, sliding | `429 RATE_LIMITED`, `Retry-After` in seconds | PP calls them only when a receptionist opens the rating or review page of a provider |
 | Per partner key, booking outcomes (CP-API-04) | 30 requests | 1 second, sliding | `429 RATE_LIMITED`, `Retry-After` in seconds. PP sends the same outcome again after the wait; CP handles each `outcomeId` once, so no outcome is lost or applied twice | Three times PP's booking limit for CP (10 per second), because one booking can be followed by a confirmation, a cancellation and funds updates |
 
-At Ultimo, PP's messages go straight into the topics that CP consumes (`rs.rating.statistics.request`, `rs.rating.summaries.request`, `rs.rating.reviews.request`, `rs.booking.outcome` and `rs.event.notification`), so they never pass the gateway. CP limits them with a Kafka client quota on PP's SASL/SCRAM user (conventions section 3).
+At Ultimo, PP's messages go straight into the topics that CP consumes (`rs.rating.statistics.request`, `rs.rating.summaries.request`, `rs.rating.reviews.request`, `rs.booking.outcome` and `rs.event.notification`), so they never pass the gateway. CP limits them with Kafka client quotas on PP's SASL/SCRAM users (conventions section 3).
 
 | Scope | Threshold | Window | When exceeded |
 |---|---|---|---|
-| Every message produced by PP's SASL user, counted on each broker | `producer_byte_rate` 5,242,880 bytes (5 MiB) per second | Kafka's default quota window: 11 samples of 1 second | The broker rejects nothing. It returns a throttle time to PP's producer and stops reading from that connection until the time has passed, so PP's messages wait in its producer buffer and arrive later |
+| Every message produced by PP's SASL users, on every topic they write, counted on each broker | `producer_byte_rate` set per user; together at most 5,242,880 bytes (5 MiB) per second | Kafka's default quota window: 11 samples of 1 second | The broker rejects nothing. It returns a throttle time to PP's producer and stops reading from that connection until the time has passed, so PP's messages wait in its producer buffer and arrive later |
 
-The quota counts every message PP produces, including its responses to CP's own requests. The largest of these flows is search responses: 50 searches per second, with 50 providers of about 1 KB each, is about 2.5 MB per second. The quota is twice that, so it slows PP down only when PP sends far more than the agreed load.
+Kafka counts a quota per user, not per topic, so the total covers every message PP produces: on the `rs.*` topics, including its responses to CP's own requests, and on its internal `pp.*` and its `pms.*` topics. PP gives each of its services its own user and records in its own design how it splits the 5 MiB among them; a new split needs no change to this contract while the total stays within 5 MiB. The largest flow to CP is search responses: 50 searches per second, with 50 providers of about 1 KB each, is about 2.5 MB per second. The total is twice that, but only the share of PP's search service carries these responses, so near the agreed peak they can be slowed a little.
 
 | | Concrete example |
 |---|---|
