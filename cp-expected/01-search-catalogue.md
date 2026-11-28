@@ -440,7 +440,9 @@ Checked on 2026-11-24 for T23 (TW-M01, TW-U04), covering EXP-PP-01 to EXP-PP-04 
 | TC-06 | R-04: every `cityCode` matches `^[A-Z]{2}-[A-Z]{3}$` | 13 values, including `TH-BKK` and `VN-PTO` | 13 match | 13 match | Pass |
 | TC-07 | R-05: the EXP-PP-12 response example is the PP-API-03 example | Both `ProviderDetails` objects | Identical | Identical, 13 top-level fields | Pass |
 | TC-08 | R-11: each of the ten codes is in a CP expected error table with the HTTP status of PP's table | `INVALID_FILTER` to `SUGGESTION_NOT_READY` in `cp-expected/` and `pp-provided/` | 10 of 10 found, same status | 10 of 10 found, same status | Pass |
-| TC-09 | A2: every email in a CP example has no dot in the local part | `linh_nguyen@mail.example` (cp-expected/02), `linh_nguyen@sandbox.example` (01-shared-types) | Both match `^[A-Za-z0-9_-]+@[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$` | Both match | Pass |
+| TC-09 | A2: every email in a CP example has the format of a locally registered customer (CP-REG-M02), with no dot in the local part | `linh_nguyen@mail.example` (cp-expected/02), `linh_nguyen@sandbox.example` (01-shared-types) | Both match `^[A-Za-z0-9_-]+@[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$` | Both match | Pass |
+
+TC-09 checks only the examples, which show a locally registered customer. An SSO customer's email is not validated (CP-REG-U02) and can contain a dot, so the `customer.email` rule of EXP-PP-06 asks PP to accept any format.
 
 ### Negative tests (does the check catch errors?)
 

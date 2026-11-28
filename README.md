@@ -20,10 +20,10 @@ Each team writes two kinds of documents.
 | Path | Content | Written by | Status |
 |---|---|---|---|
 | [00-conventions.md](00-conventions.md) | Base URLs, authentication, data formats, pagination, errors, idempotency, Kafka envelope and retry | CP | Agreed by PP |
-| [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP, PP additions | Agreed by PP; PP additions need CP agreement |
-| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP, PP additions | Agreed by PP; PP additions need CP agreement |
-| [03-quality-attributes.md](03-quality-attributes.md) | How the contract supports maintainability, scalability, performance, security, resilience and extensibility; partner rate limits | PP | Proposed, needs CP agreement |
-| [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md) | PP's review items on version 0.1.0 and the full-marks checklist | PP | For CP to answer |
+| [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
+| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
+| [03-quality-attributes.md](03-quality-attributes.md) | How the contract supports maintainability, scalability, performance, security, resilience and extensibility; partner rate limits | PP | Agreed by CP in 1.0.0 |
+| [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md) | PP's review items on version 0.1.0 and the full-marks checklist | PP | Answered by CP in 1.0.0 (R-01 to R-12) |
 | [cp-provided/](cp-provided/) | APIs CP provides to PP | CP | Draft, matched by PP |
 | [cp-expected/](cp-expected/) | APIs CP expects from PP | CP | Matched or changed, see below |
 | [pp-provided/](pp-provided/) | APIs PP provides to CP | PP | Provided |
@@ -118,7 +118,7 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 
 ## Open items
 
-- Two-squad PMS contract with Squad 10 (Teams 19 and 20), the partner squad (PP-API-13). Squad 10 serves Korea and Japan in Eastern Asia, a different sub-region from this squad's Vietnam and Thailand, as section 1 of both SRSs requires.
+- Two-squad PMS contract with Squad 10 (Teams 19 and 20), the partner squad (PP-API-13). Squad 10 serves Korea and Japan in Eastern Asia, a different sub-region from this squad's Vietnam and Thailand. Section 1 of both SRSs says the RoomScanner squad "collaborates with another squad serving a different subregion".
 
 ## Members
 
@@ -140,4 +140,4 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | 0.1.0   | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs                                                                        |
 | 0.2.0   | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
 | 0.2.1 (draft) | 2026-11-24 | PP-API-13 revised after Forum Discussion 02: CP connects to the PMS directly to read and book partner rooms; `origin` no longer added to PP responses. City list cached in memory instead of Redis (search pages stay in Redis). Extensibility example in `03-quality-attributes.md` aligned with the PMS change. Pending CP review |
-| 1.0.0 | 2026-11-25 | CP answers PP's review of 0.1.0 (R-01 to R-12) and includes PP's draft 0.2.1 with the changes both teams agreed on 24/11 (X1 to X11): escrow only at Ultimo, released on the check-in day; PayPal as the payment gateway; room images and logos at public URLs that do not expire; the 12 squad cities; the `Origin` type moved to the PMS contract; Kafka topics named by their owner on one broker; search and gateway changes; review shard key `providerId`; event suggestion changes; partner rate limits on both sides. The README names Squad 10 as the PMS partner, and `pp-provided/04-cross-ecosystem-pms.md` records the squad's PMS positions, pending Squad 10, with CP answering the PMS on ratings and reviews and refunding its own captures for partner-room bookings. On 28/11 CP answered PP's PQ-57 and the quota part of PQ-53: PP-API-01 returns `LOCATIONS_UNAVAILABLE` (503); each service has its own Kafka user over TLS; the producer quotas of all PP users add up to at most 5 MiB per second and those of all CP users to at most 1 MiB per second, on every topic |
+| 1.0.0 | 2026-11-25 | CP answers PP's review of 0.1.0 (R-01 to R-12) and includes PP's draft 0.2.1 with the changes both teams agreed on 24/11 (X1 to X11): escrow only at Ultimo, released on the check-in day; PayPal as the payment gateway; room images and logos at public URLs that do not expire; the 12 squad cities; the `Origin` type moved to the PMS contract; Kafka topics named by their owner on one broker; search and gateway changes; review shard key `providerId`; event suggestion changes; partner rate limits on both sides. The README names Squad 10 as the PMS partner, and `pp-provided/04-cross-ecosystem-pms.md` records the squad's PMS positions, pending Squad 10, with CP answering the PMS on ratings and reviews and refunding its own captures for partner-room bookings. On 28/11 CP answered PP's PQ-57 and the quota part of PQ-53: PP-API-01 returns `LOCATIONS_UNAVAILABLE` (503); each service has its own Kafka user over TLS; the producer quotas of all PP users add up to at most 5 MiB per second and those of all CP users to at most 1 MiB per second, on every topic. On 29/11 `customer.email` in EXP-PP-06 allows any format for SSO customers, whose email CP does not validate (CP-REG-U02) |

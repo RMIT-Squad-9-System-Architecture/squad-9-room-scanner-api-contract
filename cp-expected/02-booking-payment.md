@@ -137,7 +137,7 @@ Errors
 | `quoteId` | string (UUID) | yes | Quote from EXP-PP-05 that has not expired |
 | `customer.customerId` | string (UUID) | yes | CP customer |
 | `customer.fullName` | string | yes | |
-| `customer.email` | string | yes | Email checked at registration (CP-REG-M02, read as PP-REG-M02 words it): the local part has only letters, digits, hyphens and underscores, so it has no dot |
+| `customer.email` | string | yes | Email of the CP account. A locally registered customer's email passed CP-REG-M02 (read as PP-REG-M02 words it), so its local part has only letters, digits, hyphens and underscores. An SSO customer's email comes from Google and is not validated (CP-REG-U02: "Email validation is not required for SSO registration"), so it can contain other characters, such as the dot in `first.last@gmail.com`. PP does not reject a booking because of the format of this field |
 | `customer.phone` | string (E.164) | yes | |
 | `customer.countryCode` | string | yes | Country of residence |
 | `membership` | MembershipInfo | yes | |

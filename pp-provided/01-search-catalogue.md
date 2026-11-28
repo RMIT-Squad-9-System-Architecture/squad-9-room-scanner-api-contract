@@ -61,7 +61,7 @@ Response (200)
 }
 ```
 
-The squad chose Vietnam and Thailand, in the South-eastern Asia sub-region of APAC (Canvas announcement of 19 November 2026). On 24 November 2026 both teams agreed that PP-API-01 returns these 12 cities, listed in response order:
+The squad chose Vietnam and Thailand, both in South-eastern Asia. The lecturer assigns no countries: "You are free to choose two countries at the interest of your squad" (Canvas announcement "Group Formation Published", 19 November 2026). On 24 November 2026 both teams agreed that PP-API-01 returns these 12 cities, listed in response order:
 
 | `cityCode` | `name` | `countryCode` | `timeZone` |
 |---|---|---|---|

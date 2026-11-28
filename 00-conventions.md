@@ -1,6 +1,6 @@
 # Conventions
 
-Status: proposed by CP, needs PP agreement. These rules apply to every API in this repository.
+Status: proposed by CP, agreed by PP (review [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md)). These rules apply to every API in this repository.
 
 ## 1. Transport per level
 
