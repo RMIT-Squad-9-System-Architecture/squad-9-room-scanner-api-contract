@@ -75,7 +75,7 @@ Errors: `LOCATIONS_UNAVAILABLE` (503) when the service that serves the city list
 Matching rules
 
 - A result is a provider with at least one available room listing in a branch in `cityCode`.
-- `matchMode` `ALL` (Simplex, CP-SEARCH-S01, CP-SEARCH-S02): `q` is a case-insensitive substring of the provider name, so `he` matches "Sheraton Hotel" and "Henry Suites". A result must match `q` and every filter that is given. The values inside one filter are alternatives, so `roomTypes=SINGLE_TWIN_BED,DOUBLE_BED` matches either type.
+- `matchMode` `ALL` (Simplex, CP-SEARCH-S01, CP-SEARCH-S02): `q` is a case-insensitive substring of the provider name, so `he` matches "Sheraton Hotel" and "Henry Suites". A result must match `q` and every filter that is given. Within `roomTypes` and within `providerCategories` the values are alternatives, so `roomTypes=SINGLE_TWIN_BED,DOUBLE_BED` matches either type. Within `amenities` a room listing needs every value, and the type and the amenities are checked on the same listing, so `amenities=FREE_WIFI,KITCHEN` matches a provider only when one of its listings has both.
 - `matchMode` `ANY` (Medium, CP-SEARCH-M01, PP-SEARCH-M01): `q` is a full-text search over the provider name, provider category, room types and amenities. Search terms and filter values are combined with OR, and results that match more terms come first. A search for "Single Bed Free WiFi Homestay" therefore puts Homestay providers that offer single beds and free WiFi at the top.
 - At Ultimo PP reads only the shards that hold `cityCode` (PP-SEARCH-U01).
 

@@ -94,9 +94,9 @@ Errors: `LOCATIONS_UNAVAILABLE` (503) when the service that serves the city list
 |---|---|---|---|
 | `cityCode` | string | yes | From PP-API-01 |
 | `q` | string | no | 1 to 100 characters, trimmed; case-insensitive |
-| `roomTypes` | RoomType[] | no | Values inside one filter are alternatives |
-| `providerCategories` | ProviderCategory[] | no | |
-| `amenities` | Amenity[] | no | |
+| `roomTypes` | RoomType[] | no | A room listing qualifies with any of the values |
+| `providerCategories` | ProviderCategory[] | no | The provider has any of the values |
+| `amenities` | Amenity[] | no | A room listing qualifies only with every value |
 | `matchMode` | `ALL` or `ANY` | no | Default `ALL`. `ALL` is the Simplex substring search; `ANY` is the Medium full-text search |
 | `checkIn`, `checkOut` | date | no | Both or neither; `checkOut` after `checkIn`; at most 30 nights |
 | `rooms` | integer | no | 1 to 20, default 1 |
@@ -106,7 +106,7 @@ Errors: `LOCATIONS_UNAVAILABLE` (503) when the service that serves the city list
 Matching rules
 
 - A result is a provider with at least one available, non-archived room listing in a branch in `cityCode`.
-- `ALL` (PP-SEARCH-S01, CP-SEARCH-S01, CP-SEARCH-S02): `q` is a case-insensitive substring of the provider name, so `he` matches "Sheraton Hotel" and "Henry Suites". A result matches `q` and every given filter.
+- `ALL` (PP-SEARCH-S01, CP-SEARCH-S01 to CP-SEARCH-S03): `q` is a case-insensitive substring of the provider name, so `he` matches "Sheraton Hotel" and "Henry Suites". A result matches `q`, its category is one of `providerCategories`, and at least one of the room listings of the first rule qualifies: its room type is one of `roomTypes`, and it has every value of `amenities`. A filter that is not sent restricts nothing. Type and amenities are checked on the same listing, so two listings never add up to a match, and the result fields cover the qualifying listings only. With `amenities=FREE_WIFI,KITCHEN`, a provider whose Double room has only `FREE_WIFI` and whose Twin room has only `KITCHEN` does not match. The PMS contract uses the same rule for the other squad's rooms.
 - `ANY` (PP-SEARCH-M01, CP-SEARCH-M01): `q` is tokenised and searched with full-text search over provider name, provider category, room names, room types and amenities. Terms and filter values are combined with OR. Results are ordered by the number of matched terms and filters, then by `rating.overallAverage`, then by name. "Single Bed Free WiFi Homestay" therefore ranks Homestay providers offering single beds and free WiFi first.
 - Synonyms used by full-text search: "single bed", "twin bed" → `SINGLE_TWIN_BED`; "double bed" → `DOUBLE_BED`; "bunk bed" → `BUNK_BED`; "wifi" → `FREE_WIFI`; "hostel", "motel" → `MOTEL_HOSTEL`.
 - Lazy loading (PP-SEARCH-M02, CP-SEARCH-M02): keyset pagination. `nextCursor` encodes the sort key of the last item, so the next page never re-reads earlier rows and stays stable while new providers are added.
