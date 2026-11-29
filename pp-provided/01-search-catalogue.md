@@ -180,7 +180,6 @@ Kafka example (Ultimo)
   "source": "PP",
   "sentAt": "2026-11-19T08:30:01Z",
   "status": "OK",
-  "error": null,
   "payload": { "items": [], "nextCursor": null }
 }
 ```
