@@ -4,11 +4,13 @@ Status: **Provided** by CP.
 
 CP owns reviews and calculates every rating statistic. A review is about an accommodation provider as a whole, not about a room; Room is only a rating subcategory (CP section 2.6, PP section 2.7). PP shows CP's results and must not recalculate them (PP-RATING-S01, PP-RATING-M01). Statistics are returned on request, and nothing is pushed when a review changes (PP-RATING-U02).
 
-| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | Requirements |
-|---|---|---|---|---|
-| CP-API-01 | Rating statistics of one provider | `GET {CP}/providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | CP-RATING-M03, CP-RATING-U01, PP-RATING-S01, PP-RATING-M01, PP-RATING-U01 |
-| CP-API-02 | Rating summaries of many providers | `GET {CP}/rating-summaries` | `rs.rating.summaries.request` and `.response` | PP-SEARCH-S02, PP-EVENT-S02 |
-| CP-API-03 | Reviews of one provider | `GET {CP}/providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | PP-RATING-S01 |
+| ID | API | REST (Simplex, Medium) | Kafka (Ultimo) | CP owner | Requirements |
+|---|---|---|---|---|---|
+| CP-API-01 | Rating statistics of one provider | `GET {CP}/providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | review-service | CP-RATING-M03, CP-RATING-U01, PP-RATING-S01, PP-RATING-M01, PP-RATING-U01 |
+| CP-API-02 | Rating summaries of many providers | `GET {CP}/rating-summaries` | `rs.rating.summaries.request` and `.response` | review-service | PP-SEARCH-S02, PP-EVENT-S02 |
+| CP-API-03 | Reviews of one provider | `GET {CP}/providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | review-service | PP-RATING-S01 |
+
+review-service consumes the three `.request` topics and produces the three `.response` topics. It runs at least two instances in one Kafka consumer group, so a request is still answered when one instance fails (CP section 3).
 
 ## Calculation rules
 
@@ -23,6 +25,18 @@ These rules define every number CP returns.
 - `ratedCount` of a subcategory counts the reviews that have a score for it. Reviews written before subcategories existed have none.
 - Editing a review changes the results of later requests.
 - A provider without reviews returns counts of 0 and null averages. CP does not check whether the provider exists.
+
+## Shard routing (R-10)
+
+CP's review-service stores reviews in several PostgreSQL shards and reads only the shards relevant to each request (CP-RATING-U02).
+
+- **Shard key:** `providerId`. Every rating request from PP (CP-API-01, CP-API-02, CP-API-03) already carries it, so CP knows the target shard before it queries any review data.
+- **Shard lookup:** a provider directory in review-service's routing database maps each `providerId` to its shard. It is the source of truth and is cached in Redis. On a Redis miss, CP reads the directory and refills the cache; it never scans the shards to find a provider. When a provider receives its first review, CP assigns it to the shard that currently holds the fewest active reviews and records the mapping. To rebalance, CP copies one provider's reviews to another shard and then updates that provider's directory entry; no other provider moves.
+- **One provider (CP-API-01, CP-API-03):** CP reads exactly one shard. A provider with no directory entry has no reviews yet, so CP returns zero counts and null averages (or an empty page) without reading any shard.
+- **Many providers (CP-API-02):** CP looks up the shard of each `providerId`, groups the IDs by shard, and sends one query to each shard that holds at least one of them. Shards holding none of the requested providers are not queried. CP merges the results back into request order; providers without a directory entry are returned with `reviewCount` 0.
+- **Archived reviews:** deleting a review moves it to an archive in the same shard in one transaction, keeping its `reviewId` and references (CP-RATING-S04). Statistics and review lists read only active reviews, so archived reviews never appear in any response.
+
+Table names, database names and the number of shards are internal to CP. CP can change them without changing this contract.
 
 ## CP-API-01 Rating statistics of one provider
 
@@ -43,6 +57,15 @@ Returns the Overall statistics (Simplex) and, with `scope` `FULL`, the subcatego
 |---|---|---|---|
 | `providerId` | string (UUID) | yes | |
 | `scope` | `OVERALL` or `FULL` | no | Default `FULL` |
+
+Request example (Kafka payload; over REST the same values go in the path and query)
+
+```json
+{
+  "providerId": "0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40",
+  "scope": "FULL"
+}
+```
 
 Response `RatingStatistics` (REST 200 body and Kafka payload)
 
@@ -120,6 +143,17 @@ Lets PP show ratings in search results (PP-SEARCH-S02) and rank providers for ev
 |---|---|---|---|
 | `providerIds` | array of UUID | yes | 1 to 100 IDs |
 
+Request example (Kafka payload; over REST `providerIds` is a comma-separated query value)
+
+```json
+{
+  "providerIds": [
+    "5a1e9c3d-2b7f-4d6a-8e0c-1f4b6d9a2c71",
+    "9d2c6b1a-4e8f-4a3b-b7d5-0c9e2f6a1b83"
+  ]
+}
+```
+
 Response `RatingSummaries`
 
 | Field | Type | Rule |
@@ -154,7 +188,8 @@ Gives PP the comments to show next to the statistics (PP-RATING-S01), newest fir
 | Parameter | In | Type | Required | Rule |
 |---|---|---|---|---|
 | `providerId` | path | string (UUID) | yes | |
-| `limit`, `cursor` | query | | no | Pagination, see conventions |
+| `limit` | query | integer | no | 1 to 50, default 20 (conventions, pagination) |
+| `cursor` | query | string | no | Opaque value from `nextCursor` of the previous page |
 
 **Kafka**: `ReviewsRequest` on `rs.rating.reviews.request`, answered with `ReviewPage` on `rs.rating.reviews.response`.
 
@@ -166,6 +201,15 @@ Gives PP the comments to show next to the statistics (PP-RATING-S01), newest fir
 | `limit` | integer | no | 1 to 50, default 20 |
 | `cursor` | string | no | |
 
+Request example (Kafka payload, first page; send `cursor` from `nextCursor` to load the next page)
+
+```json
+{
+  "providerId": "0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40",
+  "limit": 20
+}
+```
+
 Response `ReviewPage`
 
 | Field | Type | Rule |
@@ -175,7 +219,7 @@ Response `ReviewPage`
 | `items[].subcategoryScores` | object or null | Keys are RatingSubcategory values, values are integers from 1 to 5 |
 | `items[].selectedOptionIds` | array of string | Preset options the customer selected |
 | `items[].comment` | string or null | Up to 1,000 words (CP-RATING-S03) |
-| `items[].reviewerName` | string | First name and the initial of the last name |
+| `items[].reviewerName` | string | The optional display name from the customer's CP profile, saved with the review when it is created; `"Anonymous"` when none is set. CP registration collects no name, and CP never sends the email or phone number |
 | `items[].createdAt`, `items[].updatedAt` | timestamp | |
 | `nextCursor` | string or null | |
 
@@ -196,3 +240,35 @@ Response `ReviewPage`
   "nextCursor": "eyJvZmZzZXQiOjIwfQ"
 }
 ```
+
+## Contract check
+
+Checked on 2026-11-24 for T33 (TW-M01, TW-U04). A script reads every table with a Type column and every JSON example in this file, then compares each example value with the type declared in the table it illustrates.
+
+### Test cases
+
+| ID | Test | Sample input | Expected | Actual | Result |
+|---|---|---|---|---|---|
+| TC-01 | CP-API-01: every field has a type | 3 tables (REST parameters, `RatingStatisticsRequest`, `RatingStatistics`) | 21 of 21 rows typed | 21 of 21 rows typed | Pass |
+| TC-02 | CP-API-01 request example matches its table | `"scope": "FULL"` | Type `OVERALL` or `FULL` | `FULL` is an allowed value | Pass |
+| TC-03 | CP-API-01 response example matches its table | `"overall.average": 4.4`, `"percentage": 60.0`, `"starCounts"."5": 71` | number or null; number or null; integer | number; number; integer | Pass |
+| TC-04 | CP-API-01 request and response use the same provider | `providerId` in both examples | Same ID | `0b7f4c2e-…7f40` in both | Pass |
+| TC-05 | CP-API-02: every field has a type | 3 tables (REST parameters, `RatingSummariesRequest`, `RatingSummaries`) | 7 of 7 rows typed | 7 of 7 rows typed | Pass |
+| TC-06 | CP-API-02 request example matches its table | `"providerIds": ["5a1e9c3d-…", "9d2c6b1a-…"]` | array of UUID, 1 to 100 IDs | array of 2 UUIDs | Pass |
+| TC-07 | CP-API-02 response example matches its table, including a provider without reviews | `"overallAverage": null`, `"reviewCount": 0` | number or null; integer | null; integer | Pass |
+| TC-08 | CP-API-02 response lists the requested providers in request order | `items[].providerId` | Same IDs, same order as the request | Same IDs, same order | Pass |
+| TC-09 | CP-API-03: every field has a type | 3 tables (REST parameters, `ReviewsRequest`, `ReviewPage`) | 14 of 14 rows typed | 14 of 14 rows typed (`limit` integer, `cursor` string) | Pass |
+| TC-10 | CP-API-03 request example matches its table | `"limit": 20` | integer, 1 to 50 | integer 20 | Pass |
+| TC-11 | CP-API-03 response example matches its table | `"overall": 5`, `"subcategoryScores": {"SERVICE": 5, …}`, `"nextCursor": "eyJvZmZzZXQiOjIwfQ"` | integer 1 to 5; object or null; string or null | integer; object; string | Pass |
+| TC-12 | Every example is valid JSON | 6 examples (one request and one response per API) | 6 parse without error | 6 parse without error | Pass |
+
+### Negative tests (does the check catch errors?)
+
+Run on a copy of this file with errors added on purpose; the real file is unchanged.
+
+| ID | Error added to the copy | Expected | Actual | Result |
+|---|---|---|---|---|
+| NT-01 | CP-API-01 request example: `"scope": 5` | Check reports a type mismatch on `scope` | `MISMATCH CP-API-01 scope 5 declared OVERALL or FULL` | Pass |
+| NT-02 | CP-API-03 REST parameters: type of `limit` removed | Check reports an untyped row | `UNTYPED CP-API-03 limit` | Pass |
+
+**Summary:** 12 of 12 test cases and 2 of 2 negative tests pass. 70 example values were compared with their declared types and none differ.

@@ -1,6 +1,6 @@
 # Conventions
 
-Status: proposed by CP, needs PP agreement. These rules apply to every API in this repository.
+Status: proposed by CP, agreed by PP (review [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md)). These rules apply to every API in this repository.
 
 ## 1. Transport per level
 
@@ -33,7 +33,7 @@ Each subsystem issues one API key to its partner. Keys are kept in environment v
 
 - A missing or unknown key returns `401 Unauthorized`.
 - A known partner calling an endpoint it is not allowed to use returns `403 Forbidden`.
-- On Kafka each subsystem connects with its own SASL/SCRAM user. Topic ACLs let a subsystem write only the topics it produces and read only the topics it consumes ([02-kafka-topics.md](02-kafka-topics.md)).
+- On Kafka each service of a subsystem connects with its own SASL/SCRAM user over TLS (`SASL_SSL`). Topic ACLs let each user write only the topics its service produces and read only the topics its service consumes ([02-kafka-topics.md](02-kafka-topics.md)). The producer quotas that each subsystem's users share are in section 4 of [03-quality-attributes.md](03-quality-attributes.md).
 
 ## 4. Data formats
 
@@ -97,8 +97,8 @@ Every REST error, and every Kafka response with `status` `ERROR`, uses this obje
 | 409 | Conflict with the current state, for example not enough rooms |
 | 410 | Resource expired, for example a quote |
 | 422 | Business rule violated |
-| 429 | Rate limit reached; the `Retry-After` header gives the seconds to wait |
-| 503 | Destination unavailable because its circuit is open or no instance is healthy; `retryable` is true |
+| 429 | Rate limit reached, code `RATE_LIMITED`; the `Retry-After` header gives the seconds to wait. The thresholds of both sides are in section 4 of [03-quality-attributes.md](03-quality-attributes.md) |
+| 503 | Destination unavailable because its circuit is open or no instance is healthy, for example `SEARCH_UNAVAILABLE` or `BOOKING_UNAVAILABLE`; `retryable` is true |
 
 ## 7. Idempotency
 
@@ -109,6 +109,8 @@ Requests that change state send an `Idempotency-Key` header. The supplier stores
 ### 8.1 Topic names
 
 Request/response pairs are named `rs.<domain>.<action>.request` and `rs.<domain>.<action>.response`. One-way messages are named `rs.<domain>.<event>`.
+
+Topics shared by the two teams start with `rs.`. Each team's internal topics start with `cp.` or `pp.`, for example `cp.membership.changed`, and no SASL user of the other team has access to them. Topics with the shared PMS are named in the two-squad PMS contract.
 
 ### 8.2 Envelope
 
@@ -154,7 +156,7 @@ The value of every Kafka message is this envelope. The message key of each topic
 
 ### 8.4 Topic ownership
 
-The subsystem that consumes a topic creates it and sets its partitions and retention. The two regional-event topics are the exception: CP creates both of them (PP-EVENT-U01). Every topic has 3 partitions, so two or more instances of the consuming service can share the load and one can take over when another fails.
+The subsystem that consumes a topic creates it and sets its partitions and retention. The two regional-event topics are the exception: CP creates both of them (PP-EVENT-U01). Every topic has 3 partitions, so two or more instances of the consuming service can share the load and one can take over when another fails. Both teams use one Kafka broker on Machine 4 (DEP-U04).
 
 ## 9. Data minimisation (BE-M05)
 

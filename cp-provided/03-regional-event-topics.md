@@ -9,6 +9,15 @@ CP owns regional events and event favorites. At Ultimo CP creates both event top
 | CP-API-05 | `rs.event.favorite` | CP | PP | CP | `eventId` |
 | CP-API-05 | `rs.event.notification` | PP | CP | CP | `eventId` |
 
+CP owner: premium-service. It publishes `rs.event.favorite` through its outbox and reads `rs.event.notification` with a dedicated consumer in the group `cp-premium-event-notification` (CP-EVENT-U02).
+
+| Topic | Partitions | Retention | Write access (ACL) | Read access (ACL) |
+|---|---|---|---|---|
+| `rs.event.favorite` | 3 | 7 days | CP user | PP user |
+| `rs.event.notification` | 3 | 7 days | PP user | CP user |
+
+CP creates both topics before the first Ultimo test with PP, as PP-EVENT-U01 and the required evidence of CP section 2.5.3 state.
+
 ## `EventFavorite`
 
 Payload on `rs.event.favorite`. The envelope `correlationId` is the `favoriteId`.
@@ -23,7 +32,7 @@ Payload on `rs.event.favorite`. The envelope `correlationId` is the `favoriteId`
 | `event.city`      | CityRef              | yes      | `cityCode` taken from EXP-PP-01                                                                                             |
 | `event.startDate` | date                 | yes      | Local date in `event.city.timeZone`                                                                                         |
 | `event.endDate`   | date                 | yes      | Not before `startDate`                                                                                                      |
-| `favoritedAt`     | timestamp            | yes      |                                                                                                                             |
+| `favoritedAt`     | timestamp            | yes      | Time the customer clicked "favorite", stored in `event_favorite.favorited_at`. A resent `ADDED` message keeps the original value, so PP's choice between immediate and scheduled publication never changes because of a resend |
 | `searchLink`      | string (URL)         | yes      | CP page listing every provider in the event city, in the form `{CP_FRONTEND_URL}/search?cityCode={cityCode}` (CP-EVENT-M03) |
 
 Only active Premium customers can favorite, and only events that have not ended (CP-EVENT-M01). When CP changes the `startDate` or `endDate` of an event, it sends `ADDED` again for every favorite of that event with the new dates, and PP replaces its record by `favoriteId`. Other event edits are not sent and never change the publication time.
@@ -36,12 +45,12 @@ Only active Premium customers can favorite, and only events that have not ended 
     "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
     "name": "Hung King's Temple Festival",
     "summary": "Annual festival at the Hung Temple with processions and folk games.",
-    "city": { "cityCode": "VN-VTR", "name": "Viet Tri", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+    "city": { "cityCode": "VN-PTO", "name": "Phu Tho", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     "startDate": "2027-04-12",
     "endDate": "2027-04-12"
   },
   "favoritedAt": "2026-12-12T02:00:00Z",
-  "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-VTR"
+  "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-PTO"
 }
 ```
 

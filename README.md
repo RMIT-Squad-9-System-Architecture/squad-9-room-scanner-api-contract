@@ -4,7 +4,7 @@ API contract between the two subsystems of the RoomScanner squad: **Customer Por
 
 | Item | Value |
 |---|---|
-| Version | 0.2.0 (draft, PP side added, awaiting CP review) |
+| Version | 1.0.0 |
 | Milestone | Milestone 1, due 2026-12-04 18:00 |
 | Contract due | 2026-11-20 18:00 (TW-S06: Friday of week N-2) |
 | Next version due | 2027-01-01 18:00, for Milestone 2 |
@@ -20,10 +20,10 @@ Each team writes two kinds of documents.
 | Path | Content | Written by | Status |
 |---|---|---|---|
 | [00-conventions.md](00-conventions.md) | Base URLs, authentication, data formats, pagination, errors, idempotency, Kafka envelope and retry | CP | Agreed by PP |
-| [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP, PP additions | Agreed by PP; PP additions need CP agreement |
-| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP, PP additions | Agreed by PP; PP additions need CP agreement |
-| [03-quality-attributes.md](03-quality-attributes.md) | How the contract supports maintainability, scalability, performance, security, resilience and extensibility; partner rate limits | PP | Proposed, needs CP agreement |
-| [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md) | PP's review items on version 0.1.0 and the full-marks checklist | PP | For CP to answer |
+| [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
+| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
+| [03-quality-attributes.md](03-quality-attributes.md) | How the contract supports maintainability, scalability, performance, security, resilience and extensibility; partner rate limits | PP | Agreed by CP in 1.0.0 |
+| [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md) | PP's review items on version 0.1.0 and the full-marks checklist | PP | Answered by CP in 1.0.0 (R-01 to R-12) |
 | [cp-provided/](cp-provided/) | APIs CP provides to PP | CP | Draft, matched by PP |
 | [cp-expected/](cp-expected/) | APIs CP expects from PP | CP | Matched or changed, see below |
 | [pp-provided/](pp-provided/) | APIs PP provides to CP | PP | Provided |
@@ -38,7 +38,7 @@ Each API lists its transport per level, a short description, request and respons
 | CP-API-01 | Rating statistics of one provider | `GET /providers/{providerId}/rating-statistics` | `rs.rating.statistics.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-01, Matched |
 | CP-API-02 | Rating summaries of many providers | `GET /rating-summaries` | `rs.rating.summaries.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-02, Matched |
 | CP-API-03 | Reviews of one provider | `GET /providers/{providerId}/reviews` | `rs.rating.reviews.request` and `.response` | [01-ratings-reviews.md](cp-provided/01-ratings-reviews.md) | EXP-CP-03, Matched |
-| CP-API-04 | Booking outcome receiver | `POST /booking-outcomes` | `rs.booking.outcome` | [02-booking-outcomes.md](cp-provided/02-booking-outcomes.md) | EXP-CP-04, Matched (optional field proposed, R-07) |
+| CP-API-04 | Booking outcome receiver | `POST /booking-outcomes` | `rs.booking.outcome` | [02-booking-outcomes.md](cp-provided/02-booking-outcomes.md) | EXP-CP-04, Matched (optional field accepted, R-07) |
 | CP-API-05 | Event favorite messages and event topics | Body of PP-API-12 | `rs.event.favorite`, `rs.event.notification` | [03-regional-event-topics.md](cp-provided/03-regional-event-topics.md) | EXP-CP-05, Matched |
 
 ## APIs provided by PP
@@ -76,6 +76,7 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | EXP-PP-09 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | PP-API-10 | Matched |
 | EXP-PP-10 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | PP-API-11 | Matched |
 | EXP-PP-11 | Event suggestions | `POST /event-suggestions`, Medium reply by WebSocket | PP publishes `rs.event.notification` | PP-API-12 | Matched, plus fields (R-08) |
+| EXP-PP-12 | Provider details | `GET /providers/{providerId}` | `rs.search.providers.request` with `providerId` | PP-API-03 | Matched: CP uses PP's API for the provider page (R-05) |
 
 ## APIs expected from CP
 
@@ -84,7 +85,7 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | EXP-CP-01 | Rating statistics of one provider | CP-API-01 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
 | EXP-CP-02 | Rating summaries of many providers | CP-API-02 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
 | EXP-CP-03 | Reviews of one provider | CP-API-03 | Matched | [01-ratings-reviews.md](pp-expected/01-ratings-reviews.md) |
-| EXP-CP-04 | Booking outcome receiver | CP-API-04 | Matched, optional field proposed (R-07) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
+| EXP-CP-04 | Booking outcome receiver | CP-API-04 | Matched, optional field accepted (R-07) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
 | EXP-CP-05 | Event favorite data and topics | CP-API-05 | Matched | [03-regional-event-topics.md](pp-expected/03-regional-event-topics.md) |
 | EXP-CP-06 | Customer, membership and order data in booking requests | Request bodies of PP-API-06, PP-API-07 | Changed (R-01, R-02) | [02-booking-outcomes.md](pp-expected/02-booking-outcomes.md) |
 
@@ -111,14 +112,13 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 ## Responsibility boundaries
 
 - PP is authoritative for providers, branches, rooms, availability, prices, discount packages, bookings, receptionist decisions, payouts, escrow release and refund, and the PMS subscription.
+- One exception to PP's escrow refund: when a CP customer books a room of the partner squad through the PMS, CP refunds its own capture if the partner squad rejects or cancels the booking, because PP is not on that path ([pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md)).
 - CP is authoritative for customers, memberships, orders, the payments it initiates, regional events, event favorites, reviews and rating statistics.
 - A team keeps partner data only as a cache named in this contract, and never recalculates the partner's authoritative results. PP's only cache of CP data is the rating snapshot of EXP-CP-02.
 
 ## Open items
 
-- Countries and cities of the squad's assigned sub-region, which fix the values of `cityCode`.
-- Payment sandbox: Stripe or PayPal, and one shared sandbox platform account for escrow (R-03).
-- Two-squad PMS contract, once a partner squad is assigned (PP-API-13).
+- Two-squad PMS contract with Squad 10 (Teams 19 and 20), the partner squad (PP-API-13). Squad 10 serves Korea and Japan in Eastern Asia, a different sub-region from this squad's Vietnam and Thailand. Section 1 of both SRSs says the RoomScanner squad "collaborates with another squad serving a different subregion".
 
 ## Members
 
@@ -140,3 +140,4 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | 0.1.0   | 2026-11-19 | CP draft: conventions, shared types, Kafka topics, CP provided APIs and CP expected APIs                                                                        |
 | 0.2.0   | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
 | 0.2.1 (draft) | 2026-11-24 | PP-API-13 revised after Forum Discussion 02: CP connects to the PMS directly to read and book partner rooms; `origin` no longer added to PP responses. City list cached in memory instead of Redis (search pages stay in Redis). Extensibility example in `03-quality-attributes.md` aligned with the PMS change. Pending CP review |
+| 1.0.0 | 2026-11-25 | CP answers PP's review of 0.1.0 (R-01 to R-12) and includes PP's draft 0.2.1 with the changes both teams agreed on 24/11 (X1 to X11): escrow only at Ultimo, released on the check-in day; PayPal as the payment gateway; room images and logos at public URLs that do not expire; the 12 squad cities; the `Origin` type moved to the PMS contract; Kafka topics named by their owner on one broker; search and gateway changes; review shard key `providerId`; event suggestion changes; partner rate limits on both sides. The README names Squad 10 as the PMS partner, and `pp-provided/04-cross-ecosystem-pms.md` records the squad's PMS positions, pending Squad 10, with CP answering the PMS on ratings and reviews and refunding its own captures for partner-room bookings. On 28/11 CP answered PP's PQ-57 and the quota part of PQ-53: PP-API-01 returns `LOCATIONS_UNAVAILABLE` (503); each service has its own Kafka user over TLS; the producer quotas of all PP users add up to at most 5 MiB per second and those of all CP users to at most 1 MiB per second, on every topic. On 29/11 `customer.email` in EXP-PP-06 allows any format for SSO customers, whose email CP does not validate (CP-REG-U02). Also on 29/11, CP proposes that `ALL` in EXP-PP-02 and PP-API-02 needs every selected amenity on one room listing, the rule Squad 9 proposed to Squad 10 for the PMS search (pms-master PR #5); pending PP's confirmation |
