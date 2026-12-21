@@ -89,7 +89,7 @@ Response `RatingStatistics` (REST 200 body and Kafka payload)
 | `presetOptions[].groupReviewCount` | integer | |
 | `presetOptions[].percentage` | number or null | |
 
-Example. FRIENDLINESS and ROOM have the same shape as SERVICE and are left out to keep it short. The labels other than the two from the SRS are examples; CP publishes the final option list before Milestone 2.
+Example. FRIENDLINESS and ROOM have the same shape as SERVICE and are left out to keep it short. The final list of the 18 options and their labels is in section 4 of [05-review-frontend-and-events.md](05-review-frontend-and-events.md) (2.0.0).
 
 ```json
 {
@@ -124,6 +124,7 @@ Errors
 | Code | HTTP | When |
 |---|---|---|
 | `INVALID_SCOPE` | 400 | `scope` is not `OVERALL` or `FULL` |
+| `REVIEW_STORE_UNAVAILABLE` | 503 | The provider's shard or the review routing database does not answer; `retryable` true (added in 2.0.0) |
 
 ## CP-API-02 Rating summaries of many providers
 
@@ -178,6 +179,7 @@ Errors
 | Code | HTTP | When |
 |---|---|---|
 | `TOO_MANY_IDS` | 400 | More than 100 IDs |
+| `REVIEW_STORE_UNAVAILABLE` | 503 | The provider's shard or the review routing database does not answer; `retryable` true (added in 2.0.0) |
 
 ## CP-API-03 Reviews of one provider
 
@@ -240,6 +242,13 @@ Response `ReviewPage`
   "nextCursor": "eyJvZmZzZXQiOjIwfQ"
 }
 ```
+
+Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `INVALID_CURSOR` | 400 | `cursor` was not issued by CP for this provider |
+| `REVIEW_STORE_UNAVAILABLE` | 503 | The provider's shard or the review routing database does not answer; `retryable` true (added in 2.0.0) |
 
 ## Contract check
 
