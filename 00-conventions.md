@@ -130,6 +130,8 @@ The value of every Kafka message is this envelope. The message key of each topic
 | `error` | object, responses only | The `error` object of section 6 when `status` is `ERROR` |
 | `payload` | object or null | Defined with each API; null on an error response |
 
+Messages on the PMS topics (`pms.*`) use this envelope with the extensions of the two-squad PMS contract (`pms-master`, part 1, section 4.1, and part 3, section 4.1): `source` also takes `PMS`, `squadCode` (pattern `^SQUAD-[0-9]+$`) is added, and `deadlineAt` appears on a create that the PMS forwards to the owning Provider Portal. They are not used on the `rs.*` topics of this contract.
+
 ```json
 {
   "messageId": "1b6e9d3a-7c2f-4a8e-9d5b-2f0c6a3e8b17",

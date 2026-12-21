@@ -57,7 +57,7 @@ Each API lists its transport per level, a short description, request and respons
 | PP-API-10 | Review eligibility | `GET /customers/{customerId}/review-eligibility` | `rs.booking.eligibility.request` and `.response` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
 | PP-API-11 | Booking outcome delivery | PP calls CP-API-04 | PP publishes `rs.booking.outcome` | [02-booking-payment.md](pp-provided/02-booking-payment.md) |
 | PP-API-12 | Event suggestions | `POST /event-suggestions`; Medium reply by WebSocket | PP publishes `rs.event.notification` | [03-event-suggestions.md](pp-provided/03-event-suggestions.md) |
-| PP-API-13 | PP publishes shared rooms to the PMS and handles bookings of them from partner platforms; CP reads and books partner rooms from the PMS itself (Ultimo proposal) | - | PMS topics (two-squad contract) | [04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md) |
+| PP-API-13 | PP publishes shared rooms to the PMS, acts as owner of the bookings that partner platforms make for them (payment link, create, cancel, decision, refund) and asks the PMS for partner ratings; CP reads and books partner rooms from the PMS itself (Ultimo proposal) | - | PMS topics (two-squad PMS contract) | [04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md) |
 
 ## APIs expected from PP
 
@@ -99,7 +99,7 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | Reviews and rating statistics | PP-RATING-S01 | PP-RATING-M01 | PP-RATING-U01, U02 | EXP-CP-01 to EXP-CP-03, PP-API-10 |
 | Premium discounts | PP-DISCOUNT-S01, S02 | | | PP-API-04, PP-API-06, EXP-CP-06 |
 | Regional-event notifications | PP-EVENT-S01, S02 | PP-EVENT-M01 | PP-EVENT-U01, U02 | PP-API-12, EXP-CP-05 |
-| Cross-ecosystem PMS | PP-PMS-S01 | | PP-PMS-S02 | PP-API-13 (two-squad contract open) |
+| Cross-ecosystem PMS | PP-PMS-S01 | | PP-PMS-S02 | PP-API-13 (two-squad PMS contract, `pms-master`) |
 | Integration transport | INT-S01, INT-S02 | INT-M01, M02, M03 | INT-U01, U02, U03 | [00-conventions.md](00-conventions.md) |
 
 ## Matching process
@@ -112,13 +112,13 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 ## Responsibility boundaries
 
 - PP is authoritative for providers, branches, rooms, availability, prices, discount packages, bookings, receptionist decisions, payouts, escrow release and refund, and the PMS subscription.
-- One exception to PP's escrow refund: when a CP customer books a room of the partner squad through the PMS, CP refunds its own capture if the partner squad rejects or cancels the booking, because PP is not on that path ([pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md)).
+- Bookings through the PMS are `OWNER_COLLECTED`: the owner of the room collects and refunds the money for its own room. PP uses no escrow for them, and CP captures and refunds nothing for a room of the partner squad ([pp-provided/04-cross-ecosystem-pms.md](pp-provided/04-cross-ecosystem-pms.md)).
 - CP is authoritative for customers, memberships, orders, the payments it initiates, regional events, event favorites, reviews and rating statistics.
 - A team keeps partner data only as a cache named in this contract, and never recalculates the partner's authoritative results. PP's only cache of CP data is the rating snapshot of EXP-CP-02.
 
 ## Open items
 
-- Two-squad PMS contract with Squad 10 (Teams 19 and 20), the partner squad (PP-API-13). Squad 10 serves Korea and Japan in Eastern Asia, a different sub-region from this squad's Vietnam and Thailand. Section 1 of both SRSs says the RoomScanner squad "collaborates with another squad serving a different subregion".
+- Two-squad PMS contract with Squad 10 (Teams 19 and 20), the partner squad (PP-API-13). It is written and kept in the `pms-master` repository (`technical-documents/pms-contract/`, parts 1 to 5) and wins over this repository for every message, topic, field and error code of the PMS. Squad 10's confirmation is still open. Squad 10 serves Korea and Japan in Eastern Asia, a different sub-region from this squad's Vietnam and Thailand. Section 1 of both SRSs says the RoomScanner squad "collaborates with another squad serving a different subregion".
 
 ## Members
 
@@ -141,3 +141,4 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | 0.2.0   | 2026-11-20 | PP side: PP provided APIs (PP-API-01 to PP-API-13), PP expected APIs (EXP-CP-01 to EXP-CP-06), matching statuses, quality attributes, PP review of the CP draft |
 | 0.2.1 (draft) | 2026-11-24 | PP-API-13 revised after Forum Discussion 02: CP connects to the PMS directly to read and book partner rooms; `origin` no longer added to PP responses. City list cached in memory instead of Redis (search pages stay in Redis). Extensibility example in `03-quality-attributes.md` aligned with the PMS change. Pending CP review |
 | 1.0.0 | 2026-11-25 | CP answers PP's review of 0.1.0 (R-01 to R-12) and includes PP's draft 0.2.1 with the changes both teams agreed on 24/11 (X1 to X11): escrow only at Ultimo, released on the check-in day; PayPal as the payment gateway; room images and logos at public URLs that do not expire; the 12 squad cities; the `Origin` type moved to the PMS contract; Kafka topics named by their owner on one broker; search and gateway changes; review shard key `providerId`; event suggestion changes; partner rate limits on both sides. The README names Squad 10 as the PMS partner, and `pp-provided/04-cross-ecosystem-pms.md` records the squad's PMS positions, pending Squad 10, with CP answering the PMS on ratings and reviews and refunding its own captures for partner-room bookings. On 28/11 CP answered PP's PQ-57 and the quota part of PQ-53: PP-API-01 returns `LOCATIONS_UNAVAILABLE` (503); each service has its own Kafka user over TLS; the producer quotas of all PP users add up to at most 5 MiB per second and those of all CP users to at most 1 MiB per second, on every topic. On 29/11 `customer.email` in EXP-PP-06 allows any format for SSO customers, whose email CP does not validate (CP-REG-U02). Also on 29/11, CP proposes that `ALL` in EXP-PP-02 and PP-API-02 needs every selected amenity on one room listing, the rule Squad 9 proposed to Squad 10 for the PMS search (pms-master PR #5); pending PP's confirmation |
+| 1.0.1 (draft) | 2026-12-21 | `pp-provided/04-cross-ecosystem-pms.md` aligned with the PMS contract in `pms-master` (parts 1 to 5): every PMS booking is `OWNER_COLLECTED` (the `PARTNER_COLLECTED` position and CP's refund of its own capture removed); PP is the owner that answers quote, create and cancel with a payment link and refunds; PMS-API-16 added for partner ratings; the `Origin` example replaced by `ListingAck`; PMS envelope and enumeration extensions noted in `00-conventions.md` and `01-shared-types.md`. Pending CP review |

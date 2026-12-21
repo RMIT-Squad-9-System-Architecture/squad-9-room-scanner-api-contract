@@ -10,7 +10,7 @@ PP **agrees** with [00-conventions.md](00-conventions.md), [01-shared-types.md](
 |---|---|
 | Matched | EXP-PP-02 (plus `matchScore`), EXP-PP-03, EXP-PP-04, EXP-PP-05, EXP-PP-08, EXP-PP-09, EXP-PP-10, EXP-PP-11 (plus fields) |
 | Changed | EXP-PP-01 (code rule), EXP-PP-06 (two payment fields), EXP-PP-07 (idempotent repeat) |
-| Added by PP | PP-API-03 Provider details, PP-API-13 PMS (Ultimo proposal) |
+| Added by PP | PP-API-03 Provider details, PP-API-13 PMS (Ultimo proposal; later aligned with the PMS contract) |
 | CP provided APIs | CP-API-01 to CP-API-05 all matched by EXP-CP-01 to EXP-CP-05 |
 
 ## Items for CP
