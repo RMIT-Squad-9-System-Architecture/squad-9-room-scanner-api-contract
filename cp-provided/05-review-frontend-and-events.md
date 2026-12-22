@@ -25,12 +25,12 @@ These are CP frontend endpoints, not partner endpoints. Paths are relative to `{
 
 | Method | Path | Access | Purpose | Requirements | Status in Milestone 2 |
 |---|---|---|---|---|---|
-| `GET` | `/api/review/eligibility?providerId=` | Customer | Show or hide "Write a review" | CP-RATING-S01 | Built (T117) |
-| `GET` | `/api/review/preset-options` | Public | The 18 preset options for the review form | CP-RATING-M02 | Built (T117) |
-| `POST` | `/api/review/reviews` | Customer | Create a review | CP-RATING-S01, S02, S03, M01, M02 | Built (T117) |
-| `PUT` | `/api/review/reviews/{reviewId}` | Customer | Edit the caller's own review | CP-RATING-S02 | Built (T117) |
-| `DELETE` | `/api/review/reviews/{reviewId}` | Customer | Archive the caller's own review | CP-RATING-S04 | Built (T117) |
-| `GET` | `/api/review/reviews/me` | Customer | The caller's reviews, newest first | CP-RATING-S02 | Built (T117) |
+| `GET` | `/api/review/eligibility?providerId=` | Customer | Show or hide "Write a review" | CP-RATING-S01 | T117 (cps-customer-portal-code#8) |
+| `GET` | `/api/review/preset-options` | Public | The 18 preset options for the review form | CP-RATING-M02 | T117 (cps-customer-portal-code#8) |
+| `POST` | `/api/review/reviews` | Customer | Create a review | CP-RATING-S01, S02, S03, M01, M02 | T117 (cps-customer-portal-code#8) |
+| `PUT` | `/api/review/reviews/{reviewId}` | Customer | Edit the caller's own review | CP-RATING-S02 | T117 (cps-customer-portal-code#8) |
+| `DELETE` | `/api/review/reviews/{reviewId}` | Customer | Archive the caller's own review | CP-RATING-S04 | T117 (cps-customer-portal-code#8) |
+| `GET` | `/api/review/reviews/me` | Customer | The caller's reviews, newest first | CP-RATING-S02 | T117 (cps-customer-portal-code#8) |
 | `GET` | `/api/review/providers/{providerId}/rating-statistics` | Public | Statistics on CP's provider page | CP-RATING-M03 | T121 |
 | `GET` | `/api/review/providers/{providerId}/reviews` | Public | Comments on CP's provider page, newest first | CP-RATING-M03 | T121 |
 
@@ -40,14 +40,14 @@ Every error uses the error object of [00-conventions.md](../00-conventions.md) s
 
 | HTTP | Code | When | `details` | `retryable` |
 |---|---|---|---|---|
-| 400 | `INVALID_INPUT` | A required field is missing, or a value has the wrong type (for example a `reviewId` that is not a UUID) | One entry per invalid field | false |
+| 400 | `INVALID_INPUT` | A required field is missing, or a value has the wrong type (for example a `reviewId` that is not a UUID, a missing `providerId` parameter or a wrong JSON type) | One entry per invalid field, only when a body field fails validation (for example a missing `overallScore`). Left out in the other cases | false |
 | 400 | `INVALID_REVIEW` | The content breaks a review rule (section 3.3) | `rule`: one of the codes of section 3.3 | false |
 | 401 | `UNAUTHENTICATED` | No valid session on a Customer endpoint | | false |
 | 403 | `NOT_REVIEW_OWNER` | `PUT` or `DELETE` on a review of another customer | | false |
 | 404 | `REVIEW_NOT_FOUND` | Unknown `reviewId`, or a review already archived | | false |
 | 404 | `PROVIDER_NOT_FOUND` | PP does not know the provider (PP-API-10 answers `PROVIDER_NOT_FOUND`) | | false |
-| 409 | `REVIEW_EXISTS` | The caller already has an active review of this provider | `reviewId`: the existing review, so the page can open "Edit your review" | false |
-| 422 | `NOT_ELIGIBLE` | PP answers that the caller's stay at this provider has not started (CP-RATING-S01) | `eligibleFrom`: the first day a review is allowed, when PP knows it | false |
+| 409 | `REVIEW_EXISTS` | The caller already has an active review of this provider | `reviewId` (optional): the existing review, so the page can open "Edit your review". Left out when two creates run at the same time and the database refuses the second one; the page then reads the ID from 3.1 | false |
+| 422 | `NOT_ELIGIBLE` | PP answers that the caller's stay at this provider has not started, or names no confirmed booking (CP-RATING-S01) | `eligibleFrom`: the first day a review is allowed, when PP knows it | false |
 | 503 | `ELIGIBILITY_UNAVAILABLE` | PP did not answer the eligibility check, or answered with an error other than `PROVIDER_NOT_FOUND`. Nothing is saved | | true |
 | 503 | `REVIEW_STORE_UNAVAILABLE` | The provider's shard or the review routing database does not answer | | true |
 | 500 | `INTERNAL_ERROR` | Any other failure. The log keeps the cause; the response has none | | false |
@@ -68,7 +68,9 @@ Every error uses the error object of [00-conventions.md](../00-conventions.md) s
 
 ### 3.1 `GET /api/review/eligibility?providerId=`: Customer, CP-RATING-S01
 
-review-service asks PP with PP-API-10 (REST at Simplex and Medium, `rs.booking.eligibility.*` at Ultimo) and adds whether the caller has already reviewed the provider.
+review-service first looks for the caller's active review of the provider. When there is one, it answers `eligible: false`, `eligibleFrom: null` and the `reviewId` without asking PP. Otherwise it asks PP with PP-API-10 (REST at Simplex and Medium, `rs.booking.eligibility.*` at Ultimo) and answers with `reviewId: null`.
+
+The frontend checks `reviewId` first: when it is set, the page offers "Edit your review"; otherwise `eligible` decides whether "Write a review" is shown.
 
 | Parameter | In | Type | Required | Rule |
 |---|---|---|---|---|
@@ -79,8 +81,8 @@ Response `Eligibility` (200)
 | Field | Type | Rule |
 |---|---|---|
 | `providerId` | string (UUID) | As requested |
-| `eligible` | boolean | True when the caller's stay at this provider has started (PP-API-10) |
-| `eligibleFrom` | date or null | The first day a review is allowed, when PP gives it |
+| `eligible` | boolean | True when the caller's stay at this provider has started (PP-API-10) and the caller has no active review of it. False when `reviewId` is set |
+| `eligibleFrom` | date or null | The first day a review is allowed, when PP gives it. Null when `reviewId` is set |
 | `reviewId` | string (UUID) or null | The caller's active review of this provider. When set, the page offers "Edit your review" instead of "Write a review" |
 
 ```json
@@ -92,7 +94,7 @@ Response `Eligibility` (200)
 }
 ```
 
-Errors: `INVALID_INPUT`, `UNAUTHENTICATED`, `PROVIDER_NOT_FOUND`, `ELIGIBILITY_UNAVAILABLE`.
+Errors: `INVALID_INPUT`, `UNAUTHENTICATED`, `PROVIDER_NOT_FOUND`, `ELIGIBILITY_UNAVAILABLE`, `REVIEW_STORE_UNAVAILABLE`.
 
 ### 3.2 `GET /api/review/preset-options`: Public, CP-RATING-M02
 
@@ -115,6 +117,8 @@ Response `PresetOptions` (200): `items`, the 18 options of section 4, ordered by
 ```
 
 The example shows two of the 18 items.
+
+Errors: `REVIEW_STORE_UNAVAILABLE`.
 
 ### 3.3 `POST /api/review/reviews`: Customer, CP-RATING-S01 to S03, M01, M02
 
@@ -270,7 +274,7 @@ review-service writes both events to its outbox in the transaction of the change
 | `cp.review.created` | review-service | order-service | order-service | `customerId` | `ReviewCreated` | 1 |
 | `cp.review.archived` | review-service | order-service | order-service | `customerId` | `ReviewArchived` | 1 |
 
-The key `customerId` keeps the events of one customer in order. They are one-way events: no `replyTo`, `attempt` or `status`. `correlationId` is a new ID for each event (conventions 8.2), kept when the outbox relay sends the event again. Delivery is at least once, so order-service handles each `correlationId` once.
+The key `customerId` keeps the events of one customer in order. They are one-way events: no `replyTo`, `attempt` or `status`. `correlationId` is a new ID for each event (conventions 8.2). Delivery is at least once: the relay sends an event again with the same `messageId`, and CP consumers drop a repeated `messageId` (`IdempotentConsumer` and `ProcessedMessages` of `libs/shared-kafka`).
 
 ### 5.1 `cp.review.created`
 
@@ -279,7 +283,7 @@ The key `customerId` keeps the events of one customer in order. They are one-way
 | `reviewId` | string (UUID) | |
 | `customerId` | string (UUID) | CP account ID of the reviewer |
 | `providerId` | string (UUID) | |
-| `bookingId` | string (UUID) or null | The booking that PP-API-10 named as evidence, when PP gives one |
+| `bookingId` | string (UUID) | The confirmed booking that PP-API-10 named as evidence. Never null: without one, create answers `NOT_ELIGIBLE` |
 
 ```json
 {
