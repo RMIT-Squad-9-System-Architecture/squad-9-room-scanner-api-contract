@@ -356,7 +356,7 @@ The key `customerId` keeps the events of one customer in order. They are one-way
 | Added `GET /api/review/reviews/{reviewId}` for the edit page (K69) | 3.7 |
 | Published the final list of the 18 preset options, which CP-API-01 announced for Milestone 2 | Section 4; note in CP-API-01 |
 | Added the CP-internal topics `cp.review.created` and `cp.review.archived` (K52, K54) | Section 5 |
-| CP-API-01 to CP-API-03 can answer `503 REVIEW_STORE_UNAVAILABLE` with `retryable` true when a shard does not answer, and CP-API-03 answers `400 INVALID_CURSOR` for a cursor CP did not issue. 1.0.0 listed no error for CP-API-03. Shapes and the other errors are unchanged | [01-ratings-reviews.md](01-ratings-reviews.md) |
+| CP-API-01 to CP-API-03 can answer `503 REVIEW_STORE_UNAVAILABLE` with `retryable` true when a shard does not answer, and `400 INVALID_INPUT` for a missing or invalid parameter or payload field. CP-API-03 answers `400 INVALID_CURSOR` for a cursor CP did not issue. 1.0.0 listed no error for CP-API-03. Shapes and the other errors are unchanged | [01-ratings-reviews.md](01-ratings-reviews.md) |
 
 ## 8. Requirement coverage
 
