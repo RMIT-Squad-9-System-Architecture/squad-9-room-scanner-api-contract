@@ -44,7 +44,7 @@ Every error uses the error object of [00-conventions.md](../00-conventions.md) s
 | 400 | `INVALID_INPUT` | A required field is missing, or a value has the wrong type (for example a `reviewId` that is not a UUID, a missing `providerId` parameter or a wrong JSON type) | One entry per invalid field, only when a body field fails validation (for example a missing `overallScore`). Left out in the other cases | false |
 | 400 | `INVALID_REVIEW` | The content breaks a review rule (section 3.3) | `rule`: one of the codes of section 3.3 | false |
 | 401 | `UNAUTHENTICATED` | No valid session on a Customer endpoint | | false |
-| 403 | `NOT_REVIEW_OWNER` | `PUT` or `DELETE` on a review of another customer | | false |
+| 403 | `NOT_REVIEW_OWNER` | `GET`, `PUT` or `DELETE` on a review of another customer | | false |
 | 404 | `REVIEW_NOT_FOUND` | Unknown `reviewId`, or a review already archived | | false |
 | 404 | `PROVIDER_NOT_FOUND` | PP does not know the provider (PP-API-10 answers `PROVIDER_NOT_FOUND`) | | false |
 | 409 | `REVIEW_EXISTS` | The caller already has an active review of this provider | `reviewId` (optional): the existing review, so the page can open "Edit your review". Left out when two creates run at the same time and the database refuses the second one; the page then reads the ID from 3.1 | false |
