@@ -18,7 +18,7 @@ The partner APIs for PP (CP-API-01 to CP-API-03) stay in [01-ratings-reviews.md]
 These are CP frontend endpoints, not partner endpoints. Paths are relative to `{CP_GATEWAY_URL}`, and the API Gateway routes `/api/review/**` to review-service. They do not use the partner headers `X-Partner-Id` and `X-Api-Key`.
 
 - The customer is identified by the access token in the `cp_access` cookie. review-service reads `accountId` and `displayName` from its claims. A request body never carries the customer's ID.
-- Endpoints marked **Customer** need a signed-in customer. Endpoints marked **Public** answer guests too.
+- Endpoints marked **Customer** need a signed-in customer; the API Gateway refuses them without a session. Only the two provider-page reads (3.8 and 3.9) are **Public** and answer guests too (sdd note 13 section 2.2, T35 section 6).
 - Field formats, the error object and the Kafka envelope are those of [00-conventions.md](../00-conventions.md), sections 4, 6 and 8.
 
 ## 2. Endpoint summary
@@ -26,11 +26,12 @@ These are CP frontend endpoints, not partner endpoints. Paths are relative to `{
 | Method | Path | Access | Purpose | Requirements | Status in Milestone 2 |
 |---|---|---|---|---|---|
 | `GET` | `/api/review/eligibility?providerId=` | Customer | Show or hide "Write a review" | CP-RATING-S01 | T117 (cps-customer-portal-code#8) |
-| `GET` | `/api/review/preset-options` | Public | The 18 preset options for the review form | CP-RATING-M02 | T117 (cps-customer-portal-code#8) |
+| `GET` | `/api/review/preset-options` | Customer | The 18 preset options for the review form | CP-RATING-M02 | T117 (cps-customer-portal-code#8) |
 | `POST` | `/api/review/reviews` | Customer | Create a review | CP-RATING-S01, S02, S03, M01, M02 | T117 (cps-customer-portal-code#8) |
 | `PUT` | `/api/review/reviews/{reviewId}` | Customer | Edit the caller's own review | CP-RATING-S02 | T117 (cps-customer-portal-code#8) |
 | `DELETE` | `/api/review/reviews/{reviewId}` | Customer | Archive the caller's own review | CP-RATING-S04 | T117 (cps-customer-portal-code#8) |
 | `GET` | `/api/review/reviews/me` | Customer | The caller's reviews, newest first | CP-RATING-S02 | T117 (cps-customer-portal-code#8) |
+| `GET` | `/api/review/reviews/{reviewId}` | Customer | One of the caller's reviews, so the edit page survives a reload (K69) | CP-RATING-S02 | T121 |
 | `GET` | `/api/review/providers/{providerId}/rating-statistics` | Public | Statistics on CP's provider page | CP-RATING-M03 | T121 |
 | `GET` | `/api/review/providers/{providerId}/reviews` | Public | Comments on CP's provider page, newest first | CP-RATING-M03 | T121 |
 
@@ -96,7 +97,7 @@ Response `Eligibility` (200)
 
 Errors: `INVALID_INPUT`, `UNAUTHENTICATED`, `PROVIDER_NOT_FOUND`, `ELIGIBILITY_UNAVAILABLE`, `REVIEW_STORE_UNAVAILABLE`.
 
-### 3.2 `GET /api/review/preset-options`: Public, CP-RATING-M02
+### 3.2 `GET /api/review/preset-options`: Customer, CP-RATING-M02
 
 Response `PresetOptions` (200): `items`, the 18 options of section 4, ordered by subcategory, then star group, then `sortOrder`.
 
@@ -118,7 +119,7 @@ Response `PresetOptions` (200): `items`, the 18 options of section 4, ordered by
 
 The example shows two of the 18 items.
 
-Errors: `REVIEW_STORE_UNAVAILABLE`.
+Errors: `UNAUTHENTICATED`, `REVIEW_STORE_UNAVAILABLE`.
 
 ### 3.3 `POST /api/review/reviews`: Customer, CP-RATING-S01 to S03, M01, M02
 
@@ -230,11 +231,23 @@ Response `MyReviews` (200): `items`, an array of `Review` (section 3.3), newest 
 
 Errors: `UNAUTHENTICATED`, `REVIEW_STORE_UNAVAILABLE`.
 
-### 3.7 `GET /api/review/providers/{providerId}/rating-statistics`: Public, CP-RATING-M03
+### 3.7 `GET /api/review/reviews/{reviewId}`: Customer, CP-RATING-S02
+
+One of the caller's own active reviews, for the edit page (K69). With it the edit page loads the review again after a reload, instead of returning to My Reviews. Built in T121.
+
+| Parameter | In | Type | Required | Rule |
+|---|---|---|---|---|
+| `reviewId` | path | string (UUID) | yes | |
+
+Response: `Review` (200), the shape of 3.3.
+
+Errors: `INVALID_INPUT`, `UNAUTHENTICATED`, `NOT_REVIEW_OWNER`, `REVIEW_NOT_FOUND`, `REVIEW_STORE_UNAVAILABLE`.
+
+### 3.8 `GET /api/review/providers/{providerId}/rating-statistics`: Public, CP-RATING-M03
 
 Same parameters, response `RatingStatistics` and errors as CP-API-01 in [01-ratings-reviews.md](01-ratings-reviews.md), and the same calculation rules. CP's provider page and PP read one result, so the two portals cannot show different numbers.
 
-### 3.8 `GET /api/review/providers/{providerId}/reviews`: Public, CP-RATING-M03
+### 3.9 `GET /api/review/providers/{providerId}/reviews`: Public, CP-RATING-M03
 
 Same parameters (`limit`, `cursor`), response `ReviewPage` and errors as CP-API-03 in [01-ratings-reviews.md](01-ratings-reviews.md). `reviewerName` is the only information about the reviewer; the email and phone number are never sent.
 
@@ -340,6 +353,7 @@ The key `customerId` keeps the events of one customer in order. They are one-way
 | Change | Where |
 |---|---|
 | Added the CP frontend endpoints of review-service under `/api/review/**`, with fields, errors and examples | Section 3 |
+| Added `GET /api/review/reviews/{reviewId}` for the edit page (K69) | 3.7 |
 | Published the final list of the 18 preset options, which CP-API-01 announced for Milestone 2 | Section 4; note in CP-API-01 |
 | Added the CP-internal topics `cp.review.created` and `cp.review.archived` (K52, K54) | Section 5 |
 | CP-API-01 to CP-API-03 can answer `503 REVIEW_STORE_UNAVAILABLE` with `retryable` true when a shard does not answer, and CP-API-03 answers `400 INVALID_CURSOR` for a cursor CP did not issue. 1.0.0 listed no error for CP-API-03. Shapes and the other errors are unchanged | [01-ratings-reviews.md](01-ratings-reviews.md) |
@@ -349,10 +363,10 @@ The key `customerId` keeps the events of one customer in order. They are one-way
 | Requirement | Covered by |
 |---|---|
 | CP-RATING-S01 Only a customer whose stay has started may review | 3.1, 3.3 (`NOT_ELIGIBLE`), PP-API-10 |
-| CP-RATING-S02 Overall score, own review editable | 3.3, 3.4, 3.6 |
+| CP-RATING-S02 Overall score, own review editable | 3.3, 3.4, 3.6, 3.7 |
 | CP-RATING-S03 Comment up to 1,000 words | 3.3 (`COMMENT_TOO_LONG`) |
 | CP-RATING-S04 Deleted reviews archived | 3.5, 5.2 |
 | CP-RATING-M01 Subcategory scores | 3.3 |
 | CP-RATING-M02 Preset options per star group | 3.2, 3.3, 4 |
-| CP-RATING-M03 Rating data for both portals | 3.7, 3.8, CP-API-01 to CP-API-03 |
+| CP-RATING-M03 Rating data for both portals | 3.8, 3.9, CP-API-01 to CP-API-03 |
 | CP-BOOK-S02 Booking groups know which stays were reviewed | 5 |
