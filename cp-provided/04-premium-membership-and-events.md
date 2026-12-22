@@ -62,8 +62,9 @@ generated UUID.
 | 409  | `MEMBERSHIP_ACTIVE`    | Customer already has active Premium when starting a purchase                                                  | false                                                                 |
 | 409  | `PURCHASE_IN_PROGRESS` | Customer already has an `APPROVED` purchase, or a concurrent open purchase                                    | false                                                                 |
 | 409  | `PURCHASE_ENDED`       | Capture is called on a purchase that already ended (`FAILED` or no longer open)                               | false                                                                 |
-| 409  | `EVENT_STATE_CONFLICT` | Admin operation is not allowed in the event's current status                                                  | false                                                                 |
-| 502  | `PAYPAL_ERROR`         | PayPal rejected or failed to create/capture the payment                                                       | false on definite rejection; true when the capture outcome is unknown |
+| 409  | `EVENT_STATE_CONFLICT`     | Admin operation is not allowed in the event's current status                                                  | false                                                                 |
+| 409  | `FAVORITE_STATE_CONFLICT`  | A concurrent operation prevents the requested favorite-state change                                           | false                                                                 |
+| 502  | `PAYPAL_ERROR`             | PayPal rejected or failed to create/capture the payment                                                       | false on definite rejection; true when the capture outcome is unknown |
 | 500  | `INTERNAL_ERROR`       | Unexpected server error                                                                                       | false                                                                 |
 
 The API Gateway may also return `429 RATE_LIMITED` with `Retry-After`, per
@@ -281,97 +282,90 @@ Errors:
 
 ### 3.6 Favorite endpoints — CP-EVENT-M01, CP-EVENT-U01
 
-> Status note for review: these endpoints are defined in the premium-service container note
-> (T10 section 5) and wireframes (T48). They are part of the Milestone 2 contract; field names below
-> follow the premium-service data model (T09) and must be checked against the implementation task
-> before merge.
+The endpoint paths are the same at each integration level, but their interaction with the Provider
+Portal differs. At Simplex and Medium, including T137, premium-service calls PP-API-12 over REST and
+does not publish `rs.event.favorite`. At Ultimo (T144), premium-service uses the `rs.event.favorite`
+Kafka topic instead of PP-API-12. The `cp.notification.requested` topic is CP-internal and remains
+separate from this level-specific PP integration.
 
 #### 3.6.1 `POST /api/premium/events/{eventId}/favorite` — CP-EVENT-M01, CP-EVENT-U01
 
-Adds the event to the signed-in active Premium customer's favorites. No request body. In one
-transaction premium-service writes the `ACTIVE` favorite row and the `rs.event.favorite` `ADDED`
-message to its outbox.
+Adds the event to the signed-in active Premium customer's favorites. No request body. A new favorite
+is saved as active. At Simplex and Medium, premium-service calls PP-API-12 over REST to request a
+suggestion; repeating the request returns the existing favorite and retries the suggestion request.
+Neither level writes `rs.event.favorite`. At Ultimo (T144), premium-service writes the
+`rs.event.favorite` `ADDED` message to its outbox instead.
 
-Response `201`:
+Response for a new favorite: `201 Created`. For a repeated request that finds the existing active
+favorite: `200 OK`. Both responses return the favorite representation:
 
-| Field         | Type             | Rule                                                                |
-| ------------- | ---------------- | ------------------------------------------------------------------- |
-| `favoriteId`  | string (UUID)    | Opaque favorite id, also the `correlationId` on `rs.event.favorite` |
-| `eventId`     | string (UUID)    |                                                                     |
-| `status`      | `FavoriteStatus` | `ACTIVE`                                                            |
-| `favoritedAt` | timestamp        | When the customer favorited the event                               |
+| Field         | Type          | Rule                                  |
+| ------------- | ------------- | ------------------------------------- |
+| `favoriteId`  | string (UUID) | Opaque id of the existing or new favorite |
+| `eventId`     | string (UUID) |                                       |
+| `eventName`   | string        | Name of the event                     |
+| `favoritedAt` | timestamp     | When the favorite was first created   |
+
+Example `201` or repeated-request `200`:
 
 ```json
 {
   "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84",
   "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
-  "status": "ACTIVE",
+  "eventName": "Hung King's Temple Festival",
   "favoritedAt": "2027-01-20T08:15:00Z"
 }
 ```
 
 Errors:
 
-| HTTP | Code               | When                                                     |
-| ---- | ------------------ | -------------------------------------------------------- |
-| 401  | `UNAUTHENTICATED`  | No signed-in caller                                      |
-| 403  | `PREMIUM_REQUIRED` | Customer's Premium is not active today                   |
-| 404  | `EVENT_NOT_FOUND`  | Event does not exist or is not `PUBLISHED`               |
-| 409  | `FAVORITE_EXISTS`  | Customer already has an `ACTIVE` favorite for this event |
+| HTTP | Code                      | When                                                                  |
+| ---- | ------------------------- | --------------------------------------------------------------------- |
+| 401  | `UNAUTHENTICATED`         | No signed-in caller                                                   |
+| 403  | `PREMIUM_REQUIRED`        | Customer's Premium is not active today                                |
+| 404  | `EVENT_NOT_FOUND`         | Event does not exist or is not `PUBLISHED`                            |
+| 409  | `FAVORITE_STATE_CONFLICT` | A concurrent operation prevents the requested favorite-state change  |
 
 #### 3.6.2 `DELETE /api/premium/events/{eventId}/favorite` — CP-EVENT-M01, CP-EVENT-U01
 
-Removes the signed-in customer's active favorite of an event. No request body. In one transaction
-premium-service marks the favorite `REMOVED`, writes the `rs.event.favorite` `REMOVED` message, and
-writes a `cp.notification.requested` `EVENT_SUGGESTION_WITHDRAWN` request to its outbox (K71).
+Removes the signed-in customer's active favorite of an event. No request body. At Simplex and
+Medium, this operation does not publish `rs.event.favorite`; at Ultimo (T144), premium-service writes
+the `REMOVED` message to its outbox. When applicable, the CP-internal
+`cp.notification.requested` `EVENT_SUGGESTION_WITHDRAWN` request follows K71 independently of the PP
+integration level.
 
-Response `200`:
-
-| Field        | Type             | Rule                                   |
-| ------------ | ---------------- | -------------------------------------- |
-| `favoriteId` | string (UUID)    | The favorite that was removed          |
-| `eventId`    | string (UUID)    |                                        |
-| `status`     | `FavoriteStatus` | `REMOVED`                              |
-| `removedAt`  | timestamp        | When the customer removed the favorite |
-
-```json
-{
-  "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84",
-  "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
-  "status": "REMOVED",
-  "removedAt": "2027-02-12T09:40:00Z"
-}
-```
+Response: `204 No Content` when the favorite is removed and also when there is no active favorite
+(the repeated request is idempotent). The response has no body.
 
 Errors:
 
-| HTTP | Code                 | When                                           |
-| ---- | -------------------- | ---------------------------------------------- |
-| 401  | `UNAUTHENTICATED`    | No signed-in caller                            |
-| 403  | `PREMIUM_REQUIRED`   | Customer's Premium is not active today         |
-| 404  | `EVENT_NOT_FOUND`    | Event does not exist                           |
-| 404  | `FAVORITE_NOT_FOUND` | Customer has no active favorite for this event |
+| HTTP | Code                      | When                                                                  |
+| ---- | ------------------------- | --------------------------------------------------------------------- |
+| 401  | `UNAUTHENTICATED`         | No signed-in caller                                                   |
+| 403  | `PREMIUM_REQUIRED`        | Customer's Premium is not active today                                |
+| 404  | `EVENT_NOT_FOUND`         | Event does not exist                                                   |
+| 409  | `FAVORITE_STATE_CONFLICT` | A concurrent operation prevents the requested favorite-state change  |
 
 #### 3.6.3 `GET /api/premium/favorites` — CP-EVENT-M01, CP-EVENT-M03
 
-Returns the signed-in active Premium customer's active favorites, with the suggestion snapshot PP
-sent back when available (kept in `event_suggestion_replica`, so a customer who was offline still
-sees it). Response `200` is a JSON array of `FavoriteCard`:
+Returns the signed-in active Premium customer's active favorites as a JSON array. Event details and
+any available suggestion are flattened into each item. `providers` is always an array and is empty
+when PP has not returned providers; it is never `null`. `suggestionGeneratedAt` is null until a
+suggestion is available.
 
-| Field         | Type           | Rule                                                             |
-| ------------- | -------------- | ---------------------------------------------------------------- |
-| `favoriteId`  | string (UUID)  |                                                                  |
-| `event`       | EventSummary   | `eventId`, `name`, `summary`, `cityCode`, `startDate`, `endDate` |
-| `favoritedAt` | timestamp      |                                                                  |
-| `searchLink`  | string (URL)   | `{CP_FRONTEND_URL}/search?cityCode={cityCode}`                   |
-| `suggestion`  | object or null | Null until PP has sent a suggestion for this favorite            |
-
-`suggestion`:
-
-| Field         | Type                  | Rule                                                                             |
-| ------------- | --------------------- | -------------------------------------------------------------------------------- |
-| `providers`   | `SuggestedProvider[]` | 0 to 2 providers, best first; fields as in `pp-provided/03-event-suggestions.md` |
-| `generatedAt` | timestamp             | When PP computed the ranking                                                     |
+| Field                  | Type                  | Rule                                                                     |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------ |
+| `eventId`              | string (UUID)         |                                                                          |
+| `eventName`            | string                |                                                                          |
+| `eventSummary`         | string                |                                                                          |
+| `cityCode`             | string                | `CityRef.cityCode`                                                       |
+| `cityName`             | string                |                                                                          |
+| `startDate`            | date                  | Local date in the event city's time zone                                 |
+| `endDate`              | date                  | On or after `startDate`                                                  |
+| `favoritedAt`          | timestamp             |                                                                          |
+| `searchLink`           | string (URL)          | `{CP_FRONTEND_URL}/search?cityCode={cityCode}`                           |
+| `providers`            | `SuggestedProvider[]` | 0 to 2 providers, best first; fields as in `pp-provided/03-event-suggestions.md` |
+| `suggestionGeneratedAt`| timestamp or null     | When PP computed the ranking; null until a suggestion is available     |
 
 `SuggestedProvider` fields: `providerId`, `providerName`, `branchName`, `category`, `logoUrl`,
 `pricePerNight` (`Money`), `overallRating`, `reviewCount`.
@@ -379,32 +373,28 @@ sees it). Response `200` is a JSON array of `FavoriteCard`:
 ```json
 [
   {
-    "favoriteId": "6c3a9f2e-1d8b-4e7c-a2f5-3b9d0e6c1a84",
-    "event": {
-      "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
-      "name": "Hung King's Temple Festival",
-      "summary": "Annual festival at the Hung Temple with processions and folk games.",
-      "cityCode": "VN-PTO",
-      "startDate": "2027-04-12",
-      "endDate": "2027-04-12"
-    },
+    "eventId": "d4b7e2a9-8c1f-4a6d-9e3b-0f5c7a2d8e19",
+    "eventName": "Hung King's Temple Festival",
+    "eventSummary": "Annual festival at the Hung Temple with processions and folk games.",
+    "cityCode": "VN-PTO",
+    "cityName": "Phu Tho",
+    "startDate": "2027-04-12",
+    "endDate": "2027-04-12",
     "favoritedAt": "2027-01-20T08:15:00Z",
     "searchLink": "https://cp.roomscanner.example/search?cityCode=VN-PTO",
-    "suggestion": {
-      "providers": [
-        {
-          "providerId": "3e9a1c5d-7f2b-4d8e-a6c4-1b5d9f3a7e20",
-          "providerName": "Lotus Garden Hospitality",
-          "branchName": "Lotus Garden Viet Tri",
-          "category": "HOTEL",
-          "logoUrl": "https://pp.roomscanner.example/media/providers/3e9a1c5d/logo.webp",
-          "pricePerNight": { "currency": "USD", "value": "32.00" },
-          "overallRating": 4.7,
-          "reviewCount": 86
-        }
-      ],
-      "generatedAt": "2027-02-10T17:00:00Z"
-    }
+    "providers": [
+      {
+        "providerId": "3e9a1c5d-7f2b-4d8e-a6c4-1b5d9f3a7e20",
+        "providerName": "Lotus Garden Hospitality",
+        "branchName": "Lotus Garden Viet Tri",
+        "category": "HOTEL",
+        "logoUrl": "https://pp.roomscanner.example/media/providers/3e9a1c5d/logo.webp",
+        "pricePerNight": { "currency": "USD", "value": "32.00" },
+        "overallRating": 4.7,
+        "reviewCount": 86
+      }
+    ],
+    "suggestionGeneratedAt": "2027-02-10T17:00:00Z"
   }
 ]
 ```
@@ -498,8 +488,8 @@ Example `201`:
 ### 4.3 `PUT /api/premium/admin/events/{eventId}`
 
 Edits an existing event. Request body: `SaveEventRequest`. Response `200`: updated `EventDetail`.
-When `startDate` or `endDate` changes, premium-service re-sends `rs.event.favorite` `ADDED` with the
-new dates for every active favorite of the event.
+At Ultimo (T144), when `startDate` or `endDate` changes, premium-service re-sends `rs.event.favorite`
+`ADDED` with the new dates for every active favorite of the event.
 
 Errors: `400 INVALID_INPUT`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 EVENT_NOT_FOUND`,
 `409 EVENT_STATE_CONFLICT`.
@@ -704,8 +694,8 @@ Errors: not a request/response topic; no response is sent.
 
 | Topic / API                               | Direction                                            | Contract                                                                                            | Change in 2.0.0 |
 | ----------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------- |
-| `rs.event.favorite`                       | premium-service publishes → PP                       | [03-regional-event-topics.md](03-regional-event-topics.md), `EventFavorite`                         | None            |
-| `rs.event.notification`                   | PP publishes → premium-service                       | [../pp-provided/03-event-suggestions.md](../pp-provided/03-event-suggestions.md), `EventSuggestion` | None            |
+| `rs.event.favorite`                       | premium-service publishes → PP at Ultimo only        | [03-regional-event-topics.md](03-regional-event-topics.md), `EventFavorite`                         | None            |
+| `rs.event.notification`                   | PP publishes → premium-service at Ultimo only        | [../pp-provided/03-event-suggestions.md](../pp-provided/03-event-suggestions.md), `EventSuggestion` | None            |
 | `GET {PP}/locations/cities` (PP-API-01)   | premium-service calls PP over REST once per 24 hours | [../pp-provided/01-search-catalogue.md](../pp-provided/01-search-catalogue.md)                      | None            |
 | `POST {PP}/event-suggestions` (PP-API-12) | premium-service calls PP at Simplex and Medium only  | [../pp-provided/03-event-suggestions.md](../pp-provided/03-event-suggestions.md)                    | None            |
 
@@ -721,8 +711,8 @@ Errors: not a request/response topic; no response is sent.
 | CP-SUB-S02   | `GET /api/premium/membership`, `cp.membership.changed` (`EXPIRED`), `cp.notification.requested` (`MEMBERSHIP_EXPIRED`)                                  |
 | CP-EVENT-S01 | `GET /api/premium/events`, `GET /api/premium/events/{eventId}`, `/api/premium/admin/events` endpoints                                                   |
 | CP-EVENT-M01 | favorite endpoints, `GET /api/premium/favorites`                                                                                                        |
-| CP-EVENT-M02 | favorite endpoints, `rs.event.favorite`, `rs.event.notification` (see 1.0.0 docs)                                                                       |
+| CP-EVENT-M02 | favorite endpoints and PP-API-12 over REST at Simplex/Medium; `rs.event.favorite` and `rs.event.notification` at Ultimo (see 1.0.0 docs)                 |
 | CP-EVENT-M03 | `GET /api/premium/favorites`, `cp.notification.requested` (`EVENT_SUGGESTION`)                                                                          |
-| CP-EVENT-U01 | favorite endpoints, `rs.event.favorite` (see 1.0.0 doc)                                                                                                 |
+| CP-EVENT-U01 | favorite endpoints and `rs.event.favorite` at Ultimo (see 1.0.0 doc)                                                                                    |
 | CP-EVENT-U02 | `rs.event.notification` consumer, `cp.notification.requested` (`EVENT_SUGGESTION`, `EVENT_SUGGESTION_WITHDRAWN`)                                        |
 | CP-EVENT-U03 | `POST`/`PUT /api/premium/admin/events` resending `ADDED` on date change; PP owns publication timing                                                     |
