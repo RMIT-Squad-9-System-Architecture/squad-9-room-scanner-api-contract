@@ -123,6 +123,7 @@ Errors
 
 | Code | HTTP | When |
 |---|---|---|
+| `INVALID_INPUT` | 400 | `providerId` is missing or is not a UUID (added in 2.0.0) |
 | `INVALID_SCOPE` | 400 | `scope` is not `OVERALL` or `FULL` |
 | `REVIEW_STORE_UNAVAILABLE` | 503 | The provider's shard or the review routing database does not answer; `retryable` true (added in 2.0.0) |
 
@@ -178,6 +179,7 @@ Errors
 
 | Code | HTTP | When |
 |---|---|---|
+| `INVALID_INPUT` | 400 | `providerIds` is missing or empty, or an entry is not a UUID (added in 2.0.0) |
 | `TOO_MANY_IDS` | 400 | More than 100 IDs |
 | `REVIEW_STORE_UNAVAILABLE` | 503 | The provider's shard or the review routing database does not answer; `retryable` true (added in 2.0.0) |
 
@@ -247,6 +249,7 @@ Errors
 
 | Code | HTTP | When |
 |---|---|---|
+| `INVALID_INPUT` | 400 | `providerId` is missing or is not a UUID, or `limit` is not an integer from 1 to 50 (added in 2.0.0) |
 | `INVALID_CURSOR` | 400 | `cursor` was not issued by CP for this provider |
 | `REVIEW_STORE_UNAVAILABLE` | 503 | The provider's shard or the review routing database does not answer; `retryable` true (added in 2.0.0) |
 
