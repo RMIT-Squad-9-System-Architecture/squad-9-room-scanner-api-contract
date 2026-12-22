@@ -53,18 +53,18 @@ The gateway forwards the full path unchanged, to an instance that Service Discov
 | Rule | Detail |
 |---|---|
 | `X-Request-Id` | A request may send one. A valid UUID is kept; anything else, or nothing, is replaced by a new UUID. The gateway passes it to the service and returns it on every response. It is the `requestId` of an error |
-| CORS | On `/api/**`, only for the CP frontend origin: methods `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, any request header, with credentials. A browser may keep the preflight answer for 3,600 seconds. PP calls from its servers and needs no CORS |
+| CORS | On `/api/**`, only for the CP frontend origin: methods `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, any request header, with credentials. The frontend can read `Retry-After` and `X-Request-Id` of an answer. A browser may keep the preflight answer for 3,600 seconds. PP calls from its servers and needs no CORS |
 | Instance down | A service without a running instance answers `503 SERVICE_UNAVAILABLE` |
 
 ## 4. Session, CSRF and partner key (T97)
 
 | Check | Applies to | Rule | When it fails |
 |---|---|---|---|
-| Session | Every route that needs a session, and public routes when the cookie is present | The `cp_access` cookie holds an access token that identity-service signed, not expired and not revoked (CP-LOGIN-M03, M04). The five paths that start or refresh a session ignore an old cookie: `POST /api/identity/sessions`, `POST /api/identity/sessions/refresh` and the three under `/api/identity/sso/google` | `401 UNAUTHENTICATED`. The frontend refreshes the session once and repeats the call |
+| Session | Every route that needs a session, and public routes when the cookie is present | The `cp_access` cookie holds an access token that identity-service signed, not expired and not revoked (CP-LOGIN-M03, M04). Six paths ignore an old cookie, so it cannot block the request that replaces or clears it: `POST /api/identity/sessions`, `POST /api/identity/sessions/refresh`, the three under `/api/identity/sso/google`, and sign-out, `DELETE /api/identity/sessions/current` | `401 UNAUTHENTICATED`. The frontend refreshes the session once and repeats the call |
 | Revocation store | Requests with a session | The store must answer within 100 ms | `503 AUTH_STATE_UNAVAILABLE` |
-| CSRF token | `POST`, `PUT`, `PATCH` and `DELETE` from a browser | Header `X-XSRF-TOKEN` equals the cookie `XSRF-TOKEN`. The gateway sets the cookie on its first answer, so the frontend calls `GET /api/search/cities` when it starts | `403 FORBIDDEN` |
+| CSRF token | `POST`, `PUT`, `PATCH` and `DELETE` from a browser | Header `X-XSRF-TOKEN` equals the cookie `XSRF-TOKEN`. The gateway sets the cookie on its first answer, whatever the status. If the first state-changing call of a browser is refused with `403` because it has no cookie yet, that answer brings the cookie and the frontend sends the call once more | `403 FORBIDDEN` |
 | Origin | Upgrade of `/api/notification/ws` | `Origin` is the CP frontend origin | `403 FORBIDDEN` |
-| Partner key | `/api/v1/partner/**` | `X-Partner-Id: PP` and the `X-Api-Key` that CP issued ([00-conventions.md](../00-conventions.md), section 3). No session and no CSRF token | `401` for a missing or unknown key, `403` for an endpoint PP may not use |
+| Partner key | `/api/v1/partner/**` | `X-Partner-Id: PP` and the `X-Api-Key` that CP issued ([00-conventions.md](../00-conventions.md), section 3). No session and no CSRF token | `401 UNAUTHENTICATED` for a missing or unknown key. A path that is not in section 2 answers `404 NOT_FOUND` |
 
 The service behind the gateway receives the same cookies and checks the token again.
 
