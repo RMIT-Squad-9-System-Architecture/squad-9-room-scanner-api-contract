@@ -17,10 +17,10 @@ The gateway has no endpoint of its own and reads or writes no Kafka topic. The e
 | Part | Status |
 |---|---|
 | Routes, timeouts, request ID, CORS, `503` and `504` errors | Built, T91 (cps-customer-portal-code#4), on `main` |
-| Session check, CSRF token, `Origin` check of the WebSocket, partner key, rate limits | T97, Sprint 3. Until it is merged the gateway forwards these requests unchecked, and the services check the session themselves |
+| Session check, CSRF token, `Origin` check of the WebSocket, partner key, rate limits | Built, T97 (cps-customer-portal-code#41, frontend part #42), on `main`. Not active on the live environment yet: the limits per client IP and the refusal of a signed token without the JWE layer |
 | Circuit breaker of the password sign-in | Ultimo, designed (CP-LOGIN-U06), not built yet |
 
-Rows marked **T97** below describe the design that T97 builds.
+Sections and columns marked **T97** below describe what T97 built.
 
 ## 2. Base URLs and routes
 
@@ -91,10 +91,10 @@ They use the error object of [00-conventions.md](../00-conventions.md), section 
 | 503 | `SERVICE_UNAVAILABLE` | The service has no running instance, or the connection fails | `Retry-After: 5` | true | Built |
 | 504 | `GATEWAY_TIMEOUT` | The service did not answer in the time of section 2. The service may still have done the work, so a write is repeated only with the same idempotency key | | true | Built |
 | 500 | `INTERNAL_ERROR` | Any other failure | | false | Built |
-| 401 | `UNAUTHENTICATED` | Section 4 | | false | T97 |
-| 403 | `FORBIDDEN` | Section 4 | | false | T97 |
-| 429 | `RATE_LIMITED` | Section 5 | `Retry-After`, in seconds | true | T97 |
-| 503 | `AUTH_STATE_UNAVAILABLE` | The revocation store does not answer | | true | T97 |
+| 401 | `UNAUTHENTICATED` | Section 4 | | false | Built |
+| 403 | `FORBIDDEN` | Section 4 | | false | Built |
+| 429 | `RATE_LIMITED` | Section 5 | `Retry-After`, in seconds | true | Built |
+| 503 | `AUTH_STATE_UNAVAILABLE` | The revocation store does not answer | | true | Built |
 | 503 | `LOGIN_UNAVAILABLE` | Password sign-in: no instance can take it, or the circuit breaker is open. It is never used for wrong credentials | `Retry-After: 10` | true | Designed |
 
 ```json

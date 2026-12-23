@@ -274,8 +274,9 @@ Every result of an order that the customer must know (K101). One message for eac
 | `bookingId` | string (UUID) or null | yes | Null for `REJECTED`: PP created no booking |
 | `customerId` | string (UUID) | yes | |
 | `guestEmail` | string | yes | Address of the booking emails, at most 254 characters |
-| `provider` | object or null | yes | `providerId` and `name` |
-| `branch` | BranchRef or null | yes | Null only when order-service does not know it |
+| `squadCode` | string | `CONFIRMED` | The squad that owns the room, as in the PMS contract: `SQUAD-9` for a room of our own PP, another code such as `SQUAD-10` for a partner room |
+| `provider` | object or null | yes | `providerId` and `name`. Never null for `CONFIRMED` |
+| `branch` | BranchRef or null | yes | Never null for `CONFIRMED`, with `city.timeZone`. For the other types, null only when order-service does not know it |
 | `roomId` | string (UUID) | yes | |
 | `roomName` | string or null | yes | Never null for `CONFIRMED`. Null, not the room ID, when the name is unknown |
 | `checkIn`, `checkOut` | date | yes | |
@@ -292,6 +293,10 @@ Every result of an order that the customer must know (K101). One message for eac
 | `funds.failureCode` | string or null | with `funds` | Null unless `status` is `FAILED` |
 
 A field marked with a `type` in the Required column is left out for the other types.
+
+For `CONFIRMED`, order-service takes `provider` and `branch` from the `Booking` that PP or the PMS returned. If the confirmation arrives before that `Booking`, it sends `CONFIRMED` once it has the `Booking`.
+
+review-service also reads this topic, in its own consumer group (K102). It keeps the stay of a `CONFIRMED` whose `squadCode` is not `SQUAD-9`, and removes it on `CANCELLED` with the same `orderId`.
 
 ```json
 {
@@ -368,6 +373,7 @@ premium-service decides who gets an event suggestion or a Premium expiry email a
 | Added the WebSocket and the three endpoints of notification-service under `/api/notification/**`, with fields, errors and examples | Section 3 |
 | Added the CP-internal topics `cp.account.registered`, `cp.account.locked` and `cp.order.outcome`, and what notification-service does with `cp.notification.requested` | Section 4 |
 | Added the value `CP_REFUND`, only on `cp.order.outcome` | 4.3 |
+| Added `squadCode` to `CONFIRMED` on `cp.order.outcome`, and made `provider` and `branch` required there | 4.3 |
 | Nothing changes for PP | |
 
 ## 6. Requirement coverage
