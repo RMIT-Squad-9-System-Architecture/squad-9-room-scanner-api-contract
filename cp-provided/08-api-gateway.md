@@ -17,7 +17,7 @@ The gateway has no endpoint of its own and reads or writes no Kafka topic. The e
 | Part | Status |
 |---|---|
 | Routes, timeouts, request ID, CORS, `503` and `504` errors | Built, T91 (cps-customer-portal-code#4), on `main` |
-| Session check, CSRF token, `Origin` check of the WebSocket, partner key, rate limits | Built, T97 (cps-customer-portal-code#41, frontend part #42), on `main`. Not active on the live environment yet: the CSRF check, the limits per client IP, and the refusal of a signed token without the JWE layer |
+| Session check, CSRF token, `Origin` check of the WebSocket, partner key, rate limits | Built, T97 (cps-customer-portal-code#41, frontend part #42), on `main`. Not active on the live environment yet: the limits per client IP and the refusal of a signed token without the JWE layer |
 | Circuit breaker of the password sign-in | Ultimo, designed (CP-LOGIN-U06), not built yet |
 
 Sections and columns marked **T97** below describe what T97 built.
