@@ -80,6 +80,12 @@ No parameters or request body. Return only the session customer's bookings. Each
 - After checkout, a CONFIRMED stay goes into notReviewed until the customer reviews the provider, then past. Archiving the last review moves the stay back to notReviewed.
 - The separate cancelled tab contains CANCELLED and REJECTED orders.
 
+Both list and detail expose these fields.
+
+- `status` is PAID, PENDING_APPROVAL, CONFIRMED, CANCELLATION_REQUESTED, CANCELLED or REJECTED. Detail also permits the unpaid states listed above.
+- `paymentStatus` is CREATING, AWAITING_APPROVAL, AUTHORIZING, AUTHORIZED, CAPTURING, CAPTURE_PENDING, PAYMENT_FAILED, PAID, REFUND_REQUIRED, REFUND_PENDING, REFUNDED or REFUND_FAILED. Keep PAID while the booking is active. For PP-managed returns use `funds` for progress. It is null until a funds outcome exists.
+- `provider` and `branch` are nullable until PP supplies the Booking. Use provider.providerId for the review link and branch.city.timeZone for the local check-in date. Hide the corresponding actions while required data is missing.
+
 Example 200. Errors include UNAUTHENTICATED and FORBIDDEN.
 
 ```json
@@ -87,6 +93,9 @@ Example 200. Errors include UNAUTHENTICATED and FORBIDDEN.
   "pendingAndActive": [{
     "orderId":"69d83162-df22-4536-b513-bb55321faad7",
     "status":"PENDING_APPROVAL","roomName":"Deluxe Double Room",
+    "paymentStatus":"PAID","funds":null,
+    "provider":{"providerId":"0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40","name":"Sunrise Residence"},
+    "branch":{"name":"Sunrise Residence Riverside","city":{"timeZone":"Asia/Ho_Chi_Minh"}},
     "checkIn":"2027-02-10","checkOut":"2027-02-13",
     "total":{"currency":"USD","value":"270.00"}
   }],
@@ -96,7 +105,7 @@ Example 200. Errors include UNAUTHENTICATED and FORBIDDEN.
 
 ## GET /api/order/orders/{orderId} (planned)
 
-Send the CP orderId in the path, no body. Reload this resource after returning from PayPal. Reading never initiates a capture. Return the summary fields plus bookingId, paymentStatus, capturedAt, rejectionCode and funds. roomName may be null when unknown. bookingId, capturedAt, rejectionCode and funds are nullable until applicable. See [funds fields](07-notifications.md#43-cporderoutcome). Before booking, status reflects checkout progress. Once rejected, status stays REJECTED while paymentStatus tracks the refund.
+Send the CP orderId in the path, no body. Reload this resource after returning from PayPal. Reading never initiates a capture. Return the summary fields plus bookingId, capturedAt, rejectionCode, cancellationErrorCode and the nullable cancelledBy, reason and releasedQuantity from [BookingOutcome](02-booking-outcomes.md). roomName may be null when unknown. bookingId, capturedAt, rejectionCode and funds are nullable until applicable. See [funds fields](07-notifications.md#43-cporderoutcome). Before booking, status reflects checkout progress. Once rejected, status stays REJECTED while paymentStatus tracks the refund.
 
 Example 200. Errors include INVALID_INPUT, UNAUTHENTICATED, FORBIDDEN and ORDER_NOT_FOUND for an unknown or other customer's order.
 
@@ -105,8 +114,11 @@ Example 200. Errors include INVALID_INPUT, UNAUTHENTICATED, FORBIDDEN and ORDER_
   "orderId":"69d83162-df22-4536-b513-bb55321faad7",
   "bookingId":"fc42ee90-9281-41e5-b455-6f8ecf12f609",
   "status":"PENDING_APPROVAL","paymentStatus":"PAID","roomName":"Deluxe Double Room",
+  "provider":{"providerId":"0b7f4c2e-5d1a-4e8b-9c3f-6a2d8e1b7f40","name":"Sunrise Residence"},
+  "branch":{"name":"Sunrise Residence Riverside","city":{"timeZone":"Asia/Ho_Chi_Minh"}},
   "checkIn":"2027-02-10","checkOut":"2027-02-13",
   "total":{"currency":"USD","value":"270.00"},
+  "cancelledBy":null,"reason":null,"releasedQuantity":null,"cancellationErrorCode":null,
   "capturedAt":"2027-02-01T12:04:00Z","rejectionCode":null,"funds":null
 }
 ```
@@ -124,6 +136,8 @@ Example 202. Repeating while pending returns the same acknowledgement. A repeat 
 ```json
 {"orderId":"69d83162-df22-4536-b513-bb55321faad7","status":"CANCELLATION_REQUESTED"}
 ```
+
+After 202, poll order detail while status is CANCELLATION_REQUESTED. On a definitive refusal such as CHECK_IN_REACHED on rs.booking.cancel.response, restore the prior PENDING_APPROVAL or CONFIRMED state and expose the refusal in cancellationErrorCode. Show the reason and refresh available actions. This field is null before a refusal and clears on a new attempt or success. CP never initiates a refund for this cancellation.
 
 ## Service errors
 
@@ -208,7 +222,7 @@ T126 uses a PayPal Sandbox capture inside CP and a simulated payment in the T125
 
 Per [the decision on #261](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/261), T128 uses the Ultimo Kafka transport and ESCROW early for booking, without changing the level definitions in the shared contract. Quote, create, cancel and outcomes use the seven booking topics above. Only booking status uses REST, with a known bookingId. The REST paths for the other operations document the partner contract and are not fallback routes.
 
-- Follow [conventions](../00-conventions.md) sections 8.2–8.4. Wait 10 seconds per attempt and back off 2, 4 and 8 seconds with the same correlationId, a new messageId and an incremented attempt. Retryable ERROR responses follow the same retry schedule. After four unsuccessful attempts, end the request with HTTP 503 (BOOKING_OUTCOME_UNKNOWN for create). For create, keep the paid order pending and retry later with the original orderId and correlationId. Never refund on silence.
+- Follow [conventions](../00-conventions.md) sections 8.2–8.4. Wait 10 seconds per attempt and back off 2, 4 and 8 seconds with the same correlationId, a new messageId and an incremented attempt. Retryable ERROR responses follow the same retry schedule. After four unsuccessful cancellation attempts, retain CANCELLATION_REQUESTED and retry later with the same correlationId. The original 202 stands. For synchronous quote and create calls only, four unsuccessful attempts return HTTP 503 (BOOKING_OUTCOME_UNKNOWN for create). For create, keep the paid order pending and retry later with the original orderId and correlationId. Never refund on silence.
 - For a matching create response with status ERROR, a definitive error.code and error.retryable=false, CP refunds the capture once if no PP booking exists. Envelope fragment (the full response also carries the original correlationId and a null payload):
 ```json
 {"status":"ERROR","error":{"code":"NOT_ENOUGH_ROOMS","message":"Insufficient rooms","retryable":false}}
@@ -221,7 +235,7 @@ Order-service creates all topics it consumes. The seven partner topics above inc
 | Topic | Direction | Key | Payload |
 |---|---|---|---|
 | cp.order.outcome | Publish | orderId | [OrderOutcome](07-notifications.md#43-cporderoutcome) |
-| cp.membership.changed | Consume | customerId | [MembershipChanged (proposed in PR #4)](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/4/files) |
+| cp.membership.changed | Consume | customerId | [MembershipChanged §5.1](04-premium-membership-and-events.md#51-cpmembershipchanged) |
 | cp.review.created | Consume | customerId | [ReviewCreated](05-review-frontend-and-events.md) |
 | cp.review.archived | Consume | customerId | [ReviewArchived](05-review-frontend-and-events.md) |
 
