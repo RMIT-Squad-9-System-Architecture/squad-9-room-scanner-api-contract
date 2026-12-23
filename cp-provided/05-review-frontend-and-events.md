@@ -18,7 +18,7 @@ The partner APIs for PP (CP-API-01 to CP-API-03) stay in [01-ratings-reviews.md]
 These are CP frontend endpoints, not partner endpoints. Paths are relative to `{CP_GATEWAY_URL}`, and the API Gateway routes `/api/review/**` to review-service. They do not use the partner headers `X-Partner-Id` and `X-Api-Key`.
 
 - The customer is identified by the access token in the `cp_access` cookie. review-service reads `accountId` and `displayName` from its claims. A request body never carries the customer's ID.
-- Endpoints marked **Customer** need a signed-in customer; the API Gateway refuses them without a session. Only the two provider-page reads (3.8 and 3.9) are **Public** and answer guests too (sdd note 13 section 2.2, T35 section 6).
+- Endpoints marked **Customer** need a signed-in customer; the API Gateway refuses them without a session. Only the four provider-page reads (3.8 to 3.11) are **Public** and answer guests too (sdd note 13 section 2.2, T35 section 6).
 - Field formats, the error object and the Kafka envelope are those of [00-conventions.md](../00-conventions.md), sections 4, 6 and 8.
 
 ## 2. Endpoint summary
@@ -34,6 +34,8 @@ These are CP frontend endpoints, not partner endpoints. Paths are relative to `{
 | `GET` | `/api/review/reviews/{reviewId}` | Customer | One of the caller's reviews, so the edit page survives a reload (K69) | CP-RATING-S02 | T121 |
 | `GET` | `/api/review/providers/{providerId}/rating-statistics` | Public | Statistics on CP's provider page | CP-RATING-M03 | T121 |
 | `GET` | `/api/review/providers/{providerId}/reviews` | Public | Comments on CP's provider page, newest first | CP-RATING-M03 | T121 |
+| `GET` | `/api/review/providers/{providerId}/combined-rating` | Public | One rating from the reviews of Squad 9 and Squad 10 | PMS-API-19 | T156 |
+| `GET` | `/api/review/providers/{providerId}/partner-reviews` | Public | Reviews by customers of Squad 10, newest first | PMS-API-20 | T156 |
 
 ### Errors
 
@@ -251,6 +253,52 @@ Same parameters, response `RatingStatistics` and errors as CP-API-01 in [01-rati
 
 Same parameters (`limit`, `cursor`), response `ReviewPage` and errors as CP-API-03 in [01-ratings-reviews.md](01-ratings-reviews.md). `reviewerName` is the only information about the reviewer; the email and phone number are never sent.
 
+### 3.10 `GET /api/review/providers/{providerId}/combined-rating`: Public, PMS-API-19
+
+The rating of a provider from the reviews of our own customers and of Squad 10's customers. review-service asks the PMS with PMS-API-19 and combines the rows by the rule of the PMS contract, part 5, section 3.4. The page loads it apart from 3.8, so it never waits for the other squad to show our own statistics.
+
+Response (200):
+
+| Field | Type | Rule |
+|---|---|---|
+| `providerId` | string (UUID) | |
+| `overallAverage` | number or null | One decimal, rounded half up. Null when no review was counted |
+| `reviewCount` | integer | Sum of the reviews that were counted |
+| `asOf` | timestamp | The oldest time of the summaries in it |
+| `partnerRatings` | array | The summary of each partner squad in this rating: `partnerSquadCode`, `overallAverage` (number or null), `reviewCount`, `asOf`. Empty for a provider that is not shared |
+| `missingSources` | array of string | Squad codes whose ratings are not available now. They never count as zero reviews |
+
+```json
+{
+  "providerId": "6b1e4d8a-2c9f-4a57-8e30-d5f7a0c3b924",
+  "overallAverage": 4.3,
+  "reviewCount": 25,
+  "asOf": "2026-12-28T09:26:00Z",
+  "partnerRatings": [
+    { "partnerSquadCode": "SQUAD-10", "overallAverage": 4.8, "reviewCount": 5, "asOf": "2026-12-28T09:26:00Z" }
+  ],
+  "missingSources": []
+}
+```
+
+When the PMS does not answer within 10 seconds, or answers `RATING_UNAVAILABLE` (PMS contract, part 5, section 10), the response is still 200, with our own rating and `SQUAD-10` in `missingSources`. When `reviewCount` is then 0, the page says that some ratings are not available, not "No reviews yet" (part 5, section 3.3).
+
+Errors: `INVALID_INPUT`, `REVIEW_STORE_UNAVAILABLE`.
+
+### 3.11 `GET /api/review/providers/{providerId}/partner-reviews`: Public, PMS-API-20
+
+Reviews that Squad 10's customers wrote. review-service asks the PMS for each page and stores none.
+
+| Parameter | In | Type | Required | Rule |
+|---|---|---|---|---|
+| `providerId` | path | string (UUID) | yes | |
+| `limit` | query | integer | no | 1 to 10, default 10 |
+| `cursor` | query | string | no | `nextCursor` of the previous page |
+
+Response: `PublicReviewPage` (200), the payload of the PMS contract, part 5, section 6. It has `presetFeedback` (`subcategory` and `label`) instead of `selectedOptionIds`, because Squad 10 has its own options. The page shows comments and labels as plain text.
+
+Errors: `INVALID_INPUT`, `INVALID_CURSOR`, `PROVIDER_NOT_FOUND` (404, the provider is not shared) and `RATING_SOURCE_UNAVAILABLE` (503, `retryable` true: the PMS or Squad 10 did not answer, or the PMS answered `RATING_UNAVAILABLE`).
+
 ## 4. Preset feedback options (final list)
 
 This is the final list that CP-API-01 promised for Milestone 2. Each subcategory has two options per star group (CP-RATING-M02). The two labels of `SERVICE_4_5` come from the Customer Portal SRS.
@@ -354,6 +402,7 @@ The key `customerId` keeps the events of one customer in order. They are one-way
 |---|---|
 | Added the CP frontend endpoints of review-service under `/api/review/**`, with fields, errors and examples | Section 3 |
 | Added `GET /api/review/reviews/{reviewId}` for the edit page (K69) | 3.7 |
+| Added the two reads of Squad 10's ratings and reviews for the provider page (T156) | 3.10, 3.11 |
 | Published the final list of the 18 preset options, which CP-API-01 announced for Milestone 2 | Section 4; note in CP-API-01 |
 | Added the CP-internal topics `cp.review.created` and `cp.review.archived` (K52, K54) | Section 5 |
 | CP-API-01 to CP-API-03 can answer `503 REVIEW_STORE_UNAVAILABLE` with `retryable` true when a shard does not answer, and `400 INVALID_INPUT` for a missing or invalid parameter or payload field. CP-API-03 answers `400 INVALID_CURSOR` for a cursor CP did not issue. 1.0.0 listed no error for CP-API-03. Shapes and the other errors are unchanged | [01-ratings-reviews.md](01-ratings-reviews.md) |

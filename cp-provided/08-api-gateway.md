@@ -38,7 +38,7 @@ The gateway forwards the full path unchanged, to an instance that Service Discov
 | `/api/search/**` | search-service | Public | 60 s | [06-room-search-frontend.md](06-room-search-frontend.md) |
 | `/api/order/**` | order-service | Needed | 60 s | order-service part |
 | `/api/premium/**` | premium-service | Needed | 10 s | premium-service part |
-| `/api/review/**` | review-service | Needed, except the two public provider reads | 60 s | [05-review-frontend-and-events.md](05-review-frontend-and-events.md) |
+| `/api/review/**` | review-service | Needed, except the four public provider reads | 60 s | [05-review-frontend-and-events.md](05-review-frontend-and-events.md) |
 | `/api/notification/ws` | notification-service | Needed | No limit once open | [07-notifications.md](07-notifications.md), 3.2 |
 | `/api/notification/**` | notification-service | Needed | 10 s | [07-notifications.md](07-notifications.md) |
 | `/api/v1/partner/providers/{providerId}/rating-statistics`, `/api/v1/partner/rating-summaries`, `/api/v1/partner/providers/{providerId}/reviews` | review-service | Partner key | 10 s | [01-ratings-reviews.md](01-ratings-reviews.md) |
