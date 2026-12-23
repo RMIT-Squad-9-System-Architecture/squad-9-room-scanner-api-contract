@@ -281,7 +281,7 @@ Response (200):
 }
 ```
 
-When the PMS does not answer within 10 seconds, the response is still 200, with our own rating and `SQUAD-10` in `missingSources`.
+When the PMS does not answer within 10 seconds, or answers `RATING_UNAVAILABLE` (PMS contract, part 5, section 10), the response is still 200, with our own rating and `SQUAD-10` in `missingSources`. When `reviewCount` is then 0, the page says that some ratings are not available, not "No reviews yet" (part 5, section 3.3).
 
 Errors: `INVALID_INPUT`, `REVIEW_STORE_UNAVAILABLE`.
 
@@ -297,7 +297,7 @@ Reviews that Squad 10's customers wrote. review-service asks the PMS for each pa
 
 Response: `PublicReviewPage` (200), the payload of the PMS contract, part 5, section 6. It has `presetFeedback` (`subcategory` and `label`) instead of `selectedOptionIds`, because Squad 10 has its own options. The page shows comments and labels as plain text.
 
-Errors: `INVALID_INPUT`, `INVALID_CURSOR`, `PROVIDER_NOT_FOUND` (404, the provider is not shared) and `RATING_SOURCE_UNAVAILABLE` (503, `retryable` true: the PMS or Squad 10 did not answer).
+Errors: `INVALID_INPUT`, `INVALID_CURSOR`, `PROVIDER_NOT_FOUND` (404, the provider is not shared) and `RATING_SOURCE_UNAVAILABLE` (503, `retryable` true: the PMS or Squad 10 did not answer, or the PMS answered `RATING_UNAVAILABLE`).
 
 ## 4. Preset feedback options (final list)
 
