@@ -345,7 +345,7 @@ premium-service decides who gets an event suggestion or a Premium expiry email a
 
 | `type` in the payload | Fields it reads | Result |
 |---|---|---|
-| `EVENT_SUGGESTION` | `recipientId`, `premiumValidUntil`, `title`, `data` | An in-app notification with `data` as its `payload` and `data.searchLink` as its `linkUrl`. Pushed at once, or kept until the customer connects. Dropped if `premiumValidUntil` has passed by then (UTC) |
+| `EVENT_SUGGESTION` | `recipientId`, `premiumValidUntil`, `title`, `data` | An in-app notification with `data` as its `payload` and the path and query of `data.searchLink` as its `linkUrl` (3.1), for example `/search?cityCode=VN-PTO`. Pushed at once, or kept until the customer connects. Dropped if `premiumValidUntil` has passed by then (UTC) |
 | `EVENT_SUGGESTION_WITHDRAWN` | `recipientId`, `data.favoriteId` | Suggestions of this favorite that still wait are dropped (K71). One already shown stays |
 | `MEMBERSHIP_EXPIRED` | `recipientId`, `email`, `title` | An email |
 
