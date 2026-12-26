@@ -237,7 +237,7 @@ Sent when five failed sign-ins lock an account (CP-LOGIN-M02). Designed in Miles
 | `customerId` | string (UUID) | yes | The key |
 | `email` | string | yes | At most 254 characters |
 | `lockedUntil` | timestamp | yes | End of the lock |
-| `resetUrl` | string (URL) | yes | At most 500 characters. Contains the one-time token that resets the password and ends the lock early |
+| `resetUrl` | string (URL) | yes | At most 500 characters. The path is `/reset-password?customerId=<uuid>&token=<one-time-token>`. The one-time token resets the password and ends the lock early |
 
 ```json
 {
@@ -251,7 +251,7 @@ Sent when five failed sign-ins lock an account (CP-LOGIN-M02). Designed in Miles
     "customerId": "a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62",
     "email": "linh_nguyen@mail.example",
     "lockedUntil": "2026-12-28T10:15:00Z",
-    "resetUrl": "https://cp.roomscanner.example/reset-password?token=EXAMPLE"
+    "resetUrl": "https://cp.roomscanner.example/reset-password?customerId=a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62&token=EXAMPLE"
   }
 }
 ```
@@ -345,7 +345,7 @@ premium-service decides who gets an event suggestion or a Premium expiry email a
 
 | `type` in the payload | Fields it reads | Result |
 |---|---|---|
-| `EVENT_SUGGESTION` | `recipientId`, `premiumValidUntil`, `title`, `data` | An in-app notification with `data` as its `payload` and `data.searchLink` as its `linkUrl`. Pushed at once, or kept until the customer connects. Dropped if `premiumValidUntil` has passed by then (UTC) |
+| `EVENT_SUGGESTION` | `recipientId`, `premiumValidUntil`, `title`, `data` | An in-app notification with `data` as its `payload` and the path and query of `data.searchLink` as its `linkUrl` (3.1), for example `/search?cityCode=VN-PTO`. Pushed at once, or kept until the customer connects. Dropped if `premiumValidUntil` has passed by then (UTC) |
 | `EVENT_SUGGESTION_WITHDRAWN` | `recipientId`, `data.favoriteId` | Suggestions of this favorite that still wait are dropped (K71). One already shown stays |
 | `MEMBERSHIP_EXPIRED` | `recipientId`, `email`, `title` | An email |
 
