@@ -397,7 +397,7 @@ Cache-Control: private, no-store
 
 ## 5. Identity-produced Kafka events
 
-Both topics are CP-internal, keyed by the UUID text of `customerId`. Identity is the producer and has write ACLs under its own SASL/SCRAM identity over TLS. Notification creates the topics and listens in `cp-notification`. The policy is 3 partitions, `retention.ms=86400000` and `segment.ms=3600000`, so a segment can retain a link for roughly 25 hours. This is configured in the baseline code for the registered topic and planned for the locked topic. See [notification consumer contract §4](07-notifications.md#4-cp-internal-kafka-topics-that-notification-service-reads) and [conventions §8](../00-conventions.md#8-kafka-ultimo).
+Both topics are CP-internal, keyed by the UUID text of `customerId`. Identity is the producer and has write ACLs under its own SASL/SCRAM identity over TLS. Notification creates the topics and listens in `cp-notification`. The policy is 3 partitions, `retention.ms=86400000` and `segment.ms=3600000`, so a segment can retain a link for roughly 25 hours. This is configured in the code for both topics. See [notification consumer contract §4](07-notifications.md#4-cp-internal-kafka-topics-that-notification-service-reads) and [conventions §8](../00-conventions.md#8-kafka-ultimo).
 
 | Topic | `type` | Version | Producer state | Consumer state |
 |---|---|---|---|---|
@@ -472,7 +472,7 @@ Record key `a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62`. Value example.
 
 - A failed shard/outbox transaction produces neither its business change nor an event. A broker outage leaves the committed row pending for the shard relay. Relay retries can redeliver. A permanent broker rejection marks the outbox row failed and requires operational follow-up. The registering browser does not wait for Kafka or SMTP.
 - Notification deduplicates the stored `messageId` per consumer group. The email-queue insert and the `processed_message` update share a transaction. Offsets are committed after processing. One event queues one email. A new activation resend with its own IDs can queue another.
-- Malformed envelopes, unsupported type/version or missing or oversized fields are logged and skipped by the implemented activation consumer without a reply or event error envelope. The same handling is planned for the lock consumer. Transient consumer failures roll back and retry. Email delivery has separate retries at 1, 5 and 30 minutes after the first try, then gives up. One-time URLs are private event data and should stay out of logs.
+- Malformed envelopes, unsupported type/version or missing or oversized fields are logged and skipped by the activation and lock consumers without a reply or event error envelope. Transient consumer failures roll back and retry. Email delivery has separate retries at 1, 5 and 30 minutes after the first try, then gives up. One-time URLs are private event data and should stay out of logs.
 - An outage longer than topic retention can lose an unprocessed email, and a delayed delivery can contain an already expired link. Pending customers can request a fresh activation link. A lock expires independently of email delivery. See [Notification delivery rules](07-notifications.md#4-cp-internal-kafka-topics-that-notification-service-reads).
 
 ## 6. Dependency failures
