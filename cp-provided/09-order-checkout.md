@@ -150,7 +150,8 @@ After 202, poll order detail while status is CANCELLATION_REQUESTED. On a defini
 | 400 | `INVALID_INPUT` | false | All · malformed fields (405 or 415 for method or media errors handled by the advice) |
 | 401 | `UNAUTHENTICATED` | false | All · missing identity |
 | 403 | `FORBIDDEN` | false | All · valid session without CUSTOMER role (planned) |
-| 400 | `INVALID_DATE_RANGE` | false | Quote |
+| 400 | `INVALID_DATE_RANGE` | false | Quote · not 1 to 30 nights, or PP refuses the dates, for example a check-in in the past |
+| 400 | `INVALID_QUANTITY` | false | Quote · PP refuses the number of rooms |
 | 400 | `INVALID_QUOTE_REQUEST` | false | Quote |
 | 404 | `ROOM_NOT_FOUND` | false | Quote |
 | 409 | `NOT_ENOUGH_ROOMS` | false | Quote |

@@ -131,12 +131,12 @@ Two months are counted as 60 days, which matches the example in the Customer Por
 
 ### Dead-letter topic `rs.event.favorite.dlt`
 
-At Ultimo, PP does not answer an invalid favorite with an error message. It logs the favorite, publishes it on `rs.event.favorite.dlt`, and publishes nothing on `rs.event.notification`. PP creates this topic and reads it. CP does not consume it. Key: `eventId`. In the envelope of [00-conventions.md](../00-conventions.md) section 8.2, `type` is `RejectedEventFavorite`, `source` is `PP`, `correlationId` is the `favoriteId`, and `replyTo`, `attempt` and `status` are absent. CP prevents this case by validating the event before it is saved: the city must exist in CP's copy of the supported cities and `endDate` must not be before `startDate`.
+At Ultimo, PP does not answer an invalid favorite with an error message. It logs the favorite, publishes it on `rs.event.favorite.dlt`, and publishes nothing on `rs.event.notification`. PP creates this topic and reads it. CP does not consume it. A valid favorite also goes there when PP's Search still gives no answer after PP's last attempt (added in 2.0.0). Key: `eventId`. In the envelope of [00-conventions.md](../00-conventions.md) section 8.2, `type` is `RejectedEventFavorite`, `source` is `PP`, `correlationId` is the `favoriteId`, and `replyTo`, `attempt` and `status` are absent. CP prevents an invalid favorite by validating the event before it is saved: the city must exist in CP's copy of the supported cities and `endDate` must not be before `startDate`.
 
 | Field | Type | Rule |
 |---|---|---|
 | `rejectedAt` | timestamp | When PP rejected the favorite |
-| `error` | object | `code`, `message`, `retryable`, `details` as in conventions section 6; `code` is `INVALID_EVENT`, `UNKNOWN_CITY` or `EVENT_ENDED`; `retryable` is false |
+| `error` | object | `code`, `message`, `retryable`, `details` as in conventions section 6; `code` is `INVALID_EVENT`, `UNKNOWN_CITY`, `EVENT_ENDED` or `SEARCH_UNAVAILABLE` (PP's Search did not answer, added in 2.0.0); `retryable` is false |
 | `original` | EventFavorite or null | The message as received; null if it could not be parsed |
 
 ```json

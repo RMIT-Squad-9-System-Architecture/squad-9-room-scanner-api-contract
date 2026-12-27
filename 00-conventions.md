@@ -100,6 +100,8 @@ Every REST error, and every Kafka response with `status` `ERROR`, uses this obje
 | 429 | Rate limit reached, code `RATE_LIMITED`; the `Retry-After` header gives the seconds to wait. The thresholds of both sides are in section 4 of [03-quality-attributes.md](03-quality-attributes.md) |
 | 503 | Destination unavailable because its circuit is open or no instance is healthy, for example `SEARCH_UNAVAILABLE` or `BOOKING_UNAVAILABLE`; `retryable` is true |
 
+**`INVALID_REQUEST` (added in 2.0.0).** PP answers a Kafka request on `rs.search.*` or `rs.booking.*` with `INVALID_REQUEST` when a required field is missing or a value has the wrong type. It counts as HTTP 400 and `retryable` is false, so the requester does not resend it. When the API lists a more specific code for the case, for example `INVALID_FILTER` or `INVALID_DATE_RANGE`, PP sends that code instead.
+
 ## 7. Idempotency
 
 Requests that change state send an `Idempotency-Key` header. The supplier stores the first result for 24 hours and returns it again for a repeated key without repeating the effect. CP uses its `orderId` as the key when it creates a booking, so a resent request never reserves rooms twice.
