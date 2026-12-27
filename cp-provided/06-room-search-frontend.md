@@ -31,7 +31,7 @@ These are CP frontend endpoints, not partner endpoints. Paths are relative to `{
 | `GET` | `/api/search/providers/{providerId}/rooms` | Room listings of a provider | PP-API-04 | CP-SEARCH-S03 | Built, T93 (#13) |
 | `GET` | `/api/search/providers/{providerId}/rooms/{roomId}` | One room | PP-API-05 | CP-SEARCH-S03 | Built, T93 (#13) |
 
-Two parts are not on `main` yet: asking PP over Kafka instead of REST (T154, #39) and the rooms of the partner squads (T99). Neither changes the paths.
+Asking PP over Kafka instead of REST (T154, #39) is on `main`. The rooms of the partner squads (T99) are not on `main` yet. Neither changes the paths.
 
 ### Errors
 
