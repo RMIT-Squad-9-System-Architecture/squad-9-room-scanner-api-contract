@@ -37,7 +37,7 @@ Two parts are not on `main` yet: asking PP over Kafka instead of REST (T154, #39
 
 | HTTP | Code | When | `details` | `retryable` |
 |---|---|---|---|---|
-| 400 | `INVALID_INPUT` | `providerId` or `roomId` is not a UUID, or `rooms` or `limit` is not a number | | false |
+| 400 | `INVALID_INPUT` | `providerId` or `roomId` is not a UUID, or `rooms` or `limit` is not a number. Also when PP answers `INVALID_REQUEST` ([conventions, section 6](../00-conventions.md#6-errors)) | | false |
 | 400 | `CITY_REQUIRED` | `cityCode` is missing in a provider search | | false |
 | 400 | `UNKNOWN_CITY` | `cityCode` is not in the list of 3.1 | `cityCode` | false |
 | 400 | `INVALID_DATE_RANGE` | Only one date, a value that is not a date, `checkOut` not after `checkIn`, or more than 30 nights | The values concerned, when there are any | false |
@@ -480,7 +480,8 @@ The answer on `rs.search.rooms.response` has one `RoomDetails` item:
 | Added what those endpoints return for rooms of the partner squads | Section 4 |
 | `rs.search.providers.request`: the key is `providerId`, not `cityCode`, when provider details are asked without a city (PP-API-03 has `cityCode` optional) | Section 5 |
 | Named the consumer groups of the two `rs.search.*.response` topics | Section 5 |
-| PP-API-01 to PP-API-05: no change of path, payload or error | [../pp-provided/01-search-catalogue.md](../pp-provided/01-search-catalogue.md) |
+| PP-API-02 to PP-API-05 over Kafka: PP can answer `INVALID_REQUEST`; the frontend gets `400 INVALID_INPUT` | Section 2, [conventions, section 6](../00-conventions.md#6-errors) |
+| PP-API-01 to PP-API-05: no change of path or payload | [../pp-provided/01-search-catalogue.md](../pp-provided/01-search-catalogue.md) |
 
 ## 7. Requirement coverage
 
