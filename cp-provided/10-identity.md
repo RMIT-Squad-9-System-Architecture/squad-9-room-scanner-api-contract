@@ -402,7 +402,7 @@ Both topics are CP-internal, keyed by the UUID text of `customerId`. Identity is
 | Topic | `type` | Version | Producer state | Consumer state |
 |---|---|---|---|---|
 | `cp.account.registered` | `AccountRegistered` | 1 | Implemented, T106 | Implemented, T94 |
-| `cp.account.locked` | `AccountLocked` | 1 | Planned, T109 | Planned, notification owner |
+| `cp.account.locked` | `AccountLocked` | 1 | Planned, T109 | Implemented, T109 |
 
 These are one-way events. The envelope requires UUID strings `messageId` and `correlationId`, string `type`, integer `version`, `source: "CP"`, UTC timestamp `sentAt` and the typed object `payload`. `replyTo`, `attempt`, `status` and `error` are absent. `sentAt` is stamped when the event is created. During an outbox redelivery the same stored envelope is sent, preserving its `messageId`. A newly issued link is a new business event with new IDs.
 
