@@ -17,8 +17,8 @@ The gateway has no endpoint of its own and reads or writes no Kafka topic. The e
 | Part | Status |
 |---|---|
 | Routes, timeouts, request ID, CORS, `503` and `504` errors | Built, T91 (cps-customer-portal-code#4), on `main` |
-| Session check, CSRF token, `Origin` check of the WebSocket, partner key, rate limits | Built, T97 (cps-customer-portal-code#41, frontend part #42), on `main`. Not active on the live environment yet: the limits per client IP and the refusal of a signed token without the JWE layer |
-| Circuit breaker of the password sign-in | Ultimo, designed (CP-LOGIN-U06), not built yet |
+| Session check, CSRF token, `Origin` check of the WebSocket, partner key, rate limits | Built, T97 (cps-customer-portal-code#41, frontend part #42), on `main`. Not active on the live environment yet: the limits per client IP |
+| Circuit breaker of the password sign-in (CP-LOGIN-U06), and a second try on another instance (BE-U07) | Built, T157 (cps-customer-portal-code#104), on `main` |
 
 Sections and columns marked **T97** below describe what T97 built.
 
@@ -54,7 +54,7 @@ The gateway forwards the full path unchanged, to an instance that Service Discov
 |---|---|
 | `X-Request-Id` | A request may send one. A valid UUID is kept; anything else, or nothing, is replaced by a new UUID. The gateway passes it to the service and returns it on every response. It is the `requestId` of an error |
 | CORS | On `/api/**`, only for the CP frontend origin: methods `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, any request header, with credentials. The frontend can read `Retry-After` and `X-Request-Id` of an answer. A browser may keep the preflight answer for 3,600 seconds. PP calls from its servers and needs no CORS |
-| Instance down | A service without a running instance answers `503 SERVICE_UNAVAILABLE` |
+| Instance down | When the connection to an instance cannot be opened, the gateway tries one other instance. A request that reached a service is never sent again. A service without a running instance answers `503 SERVICE_UNAVAILABLE` |
 
 ## 4. Session, CSRF and partner key (T97)
 
@@ -95,7 +95,7 @@ They use the error object of [00-conventions.md](../00-conventions.md), section 
 | 403 | `FORBIDDEN` | Section 4 | | false | Built |
 | 429 | `RATE_LIMITED` | Section 5 | `Retry-After`, in seconds | true | Built |
 | 503 | `AUTH_STATE_UNAVAILABLE` | The revocation store does not answer | | true | Built |
-| 503 | `LOGIN_UNAVAILABLE` | Password sign-in: no instance can take it, or the circuit breaker is open. It is never used for wrong credentials | `Retry-After: 10` | true | Designed |
+| 503 | `LOGIN_UNAVAILABLE` | Password sign-in: no instance can take it, or the circuit breaker is open. It is never used for wrong credentials | `Retry-After: 10` | true | Built |
 
 ```json
 {
