@@ -1,6 +1,6 @@
 # Identity for the CP frontend and account events
 
-**Status** · API contract 2.0.0, Milestone 2, T108. Seven business operations and one producer are implemented on the code baseline below. Eight operations and the lock event are planned.
+**Status** · API contract 2.0.0, Milestone 2, T108. On code `main` (`1e286fd`), **eight** business operations (T106 Simplex + T109 Medium, including `POST /api/identity/password-resets`, JWE access tokens, logout `jti` revocation, lockout, and libphonenumber 8–15 digit phone validation) and **both** CP-internal event producers (`cp.account.registered` and `cp.account.locked`) are implemented and merged, alongside the Gateway password sign-in circuit breaker and instance failover (`T157`). Checked-in live deploy manifests (`deploy/live/services.yml`, `deploy/live/m4-cp.yml`) enforce JWE-only tokens (`ACCEPT_PLAIN_JWS=false`) and pre-wire private R2 avatar storage env vars; no separate live runtime probe is claimed here. **Seven** operations remain **PR-only** (not yet merged on `main`): T110 profile editing and avatars (`#79–#82`) and T112 Google SSO, rotating refresh sessions, routing cache, per-shard breakers, and expired `PENDING` registration recovery (`#84–#87`, `#89`). The T109 frontend lock-expiry and password-reset UI is in open PR `#76`.
 
 **Owner** · identity-service, Quan Le Dam (`damquan1001`).
 
@@ -12,25 +12,25 @@ The browser uses credentialed requests from the CP frontend origin. The gateway 
 
 **Public** allows guests. Where the table says **checks cookie**, the gateway checks `cp_access` if present and can reject even a public call with `401 UNAUTHENTICATED`. Where it says **skips cookie**, the gateway leaves the cookie unverified and forwards the request so an old cookie cannot block sign-in, refresh or logout. Identity currently skips the access cookie on its implemented public routes. **Session** requires a valid `cp_access`. Identity checks it again and derives the caller from `accountId`. The implemented `GET /me` permits either signed-in role. The planned profile mutations and avatar routes are for the owning customer and take the account ID only from the verified session.
 
-| Method | Path | Access | CSRF | Contract status |
+| Method | Path | Access | CSRF | Contract status (vs. code `main` `1e286fd`) |
 |---|---|---|---|---|
-| GET | `/api/identity/countries` | Public, checks cookie | — | Implemented §3.1 |
-| POST | `/api/identity/registrations` | Public, checks cookie | Yes | Implemented §3.2 |
-| POST | `/api/identity/activations` | Public, checks cookie | Yes | Implemented §3.3 |
-| POST | `/api/identity/activations/resends` | Public, checks cookie | Yes | Implemented §3.4 |
-| POST | `/api/identity/sessions` | Public, skips cookie | Yes | Implemented §3.5 |
-| DELETE | `/api/identity/sessions/current` | Public, skips cookie | Yes | Implemented §3.6, revocation planned |
-| GET | `/api/identity/me` | Session | — | Implemented §3.7, profile fields proposed |
-| GET | `/api/identity/sso/google` | Public, skips cookie | — | Planned §4.1 |
-| GET | `/api/identity/sso/google/callback` | Public, skips cookie, needs OAuth state cookie | — | Planned §4.2 |
-| POST | `/api/identity/sso/google/registrations` | Public, skips cookie, needs pending SSO cookie | Yes | Planned §4.3 |
-| POST | `/api/identity/sessions/refresh` | Public, skips access cookie, needs refresh cookie | Yes | Planned §4.4 |
-| POST | `/api/identity/password-resets` | Public, checks cookie | Yes | Planned §4.5 |
-| PUT | `/api/identity/me` | Session, owning customer | Yes | Planned §4.6 |
-| PUT | `/api/identity/me/avatar` | Session, owning customer | Yes | Planned §4.7 |
-| GET | `/api/identity/me/avatar` | Session, owning customer | — | Planned §4.8 |
+| GET | `/api/identity/countries` | Public, checks cookie | — | Merged on `main` §3.1 (T106) |
+| POST | `/api/identity/registrations` | Public, checks cookie | Yes | Merged on `main` §3.2 (T106 + T109 8–15 digit calling-code check) |
+| POST | `/api/identity/activations` | Public, checks cookie | Yes | Merged on `main` §3.3 (T106) |
+| POST | `/api/identity/activations/resends` | Public, checks cookie | Yes | Merged on `main` §3.4 (T106) |
+| POST | `/api/identity/sessions` | Public, skips cookie | Yes | Merged on `main` §3.5 (T106 + T109 lockout + T157 gateway breaker) |
+| DELETE | `/api/identity/sessions/current` | Public, skips cookie | Yes | Merged on `main` §3.6 (`jti` revocation merged in T109; `sid` family revocation PR-only in T112 `#85`) |
+| GET | `/api/identity/me` | Session | — | Merged on `main` §3.7 (customer `birthday`/`passportNumber` fields PR-only in T110 `#79`/`#82`) |
+| GET | `/api/identity/sso/google` | Public, skips cookie | — | PR-only §4.1 (T112 `#86`/`#87`, not merged on `main`) |
+| GET | `/api/identity/sso/google/callback` | Public, skips cookie, needs OAuth state cookie | — | PR-only §4.2 (T112 `#86`/`#87`, not merged on `main`) |
+| POST | `/api/identity/sso/google/registrations` | Public, skips cookie, needs pending SSO cookie | Yes | PR-only §4.3 (T112 `#86`/`#87`, not merged on `main`) |
+| POST | `/api/identity/sessions/refresh` | Public, skips access cookie, needs refresh cookie | Yes | PR-only §4.4 (T112 `#85`/`#87`, not merged on `main`) |
+| POST | `/api/identity/password-resets` | Public, checks cookie | Yes | Merged on `main` §4.5 (T109 backend `#66` merged; refresh revoke-all PR-only in T112 `#85`; frontend UI in PR `#76`) |
+| PUT | `/api/identity/me` | Session, owning customer | Yes | PR-only §4.6 (T110 `#79`/`#80`/`#82`, not merged on `main`) |
+| PUT | `/api/identity/me/avatar` | Session, owning customer | Yes | PR-only §4.7 (T110 `#81`/`#82`, not merged on `main`; live R2 env vars pre-wired on `main` via `#103`) |
+| GET | `/api/identity/me/avatar` | Session, owning customer | — | PR-only §4.8 (T110 `#81`/`#82`, not merged on `main`) |
 
-The gateway already lists the planned public routes. A gateway access rule does not establish that the service implements a route.
+The gateway already lists all public routes above in `AccessRule.java`. A gateway access rule alone does not establish that a PR-only service route is merged on `main`.
 
 Requests with JSON bodies use `Content-Type: application/json`. UUIDs are strings, dates are ISO local dates and timestamps are UTC. Response fields shown are present unless marked optional. Errors follow the shared envelope. The gateway supplies `X-Request-Id` and passes it through as `requestId`. Identity generates a UUID when called directly without the header. `details` is omitted when empty. `INVALID_INPUT` uses field names as keys and human-readable strings as values when field validation produces details.
 
@@ -55,7 +55,7 @@ Requests with JSON bodies use `Content-Type: application/json`. UUIDs are string
 | 403 | `FORBIDDEN` | Gateway CSRF rejection, or a planned customer-only route with the wrong role | false |
 | 429 | `RATE_LIMITED` | Gateway limit reached. Wait the seconds in `Retry-After` | true |
 | 503 | `SERVICE_UNAVAILABLE` | Gateway cannot reach an instance, or Identity cannot reach a required store | true |
-| 503 | `AUTH_STATE_UNAVAILABLE` | Gateway cannot check a verified access token against the revocation store. Also proposed for a planned logout that cannot record revocation | true |
+| 503 | `AUTH_STATE_UNAVAILABLE` | Gateway, Identity or `libs/shared-security` cannot check a verified access token against the revocation store, or Identity logout (`DELETE /sessions/current`) cannot record `revoked:{jti}` | true |
 | 504 | `GATEWAY_TIMEOUT` | Identity did not answer within 10 seconds. The write may have committed | true |
 | 500 | `INTERNAL_ERROR` | Unexpected failure. The caller gets a generic message | false |
 
@@ -65,12 +65,12 @@ Identity has no implemented `Idempotency-Key` cache. Its operation-specific repe
 
 ## 2. Session transport
 
-| Item | Implemented baseline | Planned Medium/Ultimo design |
+| Item | Merged on `main` (`1e286fd`, T106 + T109) | PR-only additions (T110 / T112) |
 |---|---|---|
-| Access token in `cp_access` | Compact JWS, RS256, RSA-2048 signing, `typ: JWT`, no `kid` | T109 wraps the same signed JWT in compact JWE with `alg: dir` and `enc: A256GCM`. Only Identity holds the signing private key |
-| `cp_access` cookie | Host-only, `HttpOnly; Secure; SameSite=Strict; Path=/`. `Max-Age=870` with the default token lifetime of 900 seconds. `Secure` defaults to true | Same attributes and 30-second margin before expiry. A profile reissue uses the remaining lifetime |
-| `cp_refresh` cookie | Cleared on logout | Host-only, `HttpOnly; Secure; SameSite=Strict; Path=/api/identity/sessions/refresh; Max-Age=604800`. Holds an opaque refresh credential carrying the routing `customerId` and a random secret. The server stores the secret's hash |
-| `cp_sso` cookie | Pending T112 | Host-only, `HttpOnly; Secure; SameSite=Lax; Path=/api/identity/sso; Max-Age=900`. Protects Google authorization state, nonce and PKCE verifier. The callback can reissue pending registration state for another 15 minutes |
+| Access token in `cp_access` | Compact JWE (`alg: dir`, `enc: A256GCM`, `cty: JWT`) wrapping compact RS256 JWS (RSA-2048 signing, `typ: JWT`, no `kid`). Only Identity holds the signing private key. Checked-in live manifests enforce JWE-only (`ACCEPT_PLAIN_JWS=false`) | T110 `#79/#80` reissues `cp_access` with remaining lifetime on `PUT /me`; T112 `#85/#86` adds `sid` and `idp` claims |
+| `cp_access` cookie | Host-only, `HttpOnly; Secure; SameSite=Strict; Path=/`. `Max-Age=870` with the default token lifetime of 900 seconds. `Secure` defaults to true | Same attributes and 30-second margin before expiry. A T110 profile reissue uses the remaining lifetime (`remaining - 30s` if `> 30s`, else `remaining`; omitted if `<= 0`) |
+| `cp_refresh` cookie | Cleared on logout (`Path=/api/identity/sessions/refresh; Max-Age=0`) | PR-only (T112-B `#85`): host-only, `HttpOnly; Secure; SameSite=Strict; Path=/api/identity/sessions/refresh; Max-Age=604800`. Holds `<customerId>.<secret>`; server stores only the SHA-256 hash of `<secret>` |
+| `cp_sso` cookie | Not on `main` | PR-only (T112-C `#86`): host-only, `HttpOnly; Secure; SameSite=Lax; Path=/api/identity/sso; Max-Age=900`. Compact JWE (`dir`/`A256GCM`) protecting Google `AUTH` state, nonce and PKCE verifier, or `PENDING_REG` state for 15 minutes |
 
 The browser handles the cookies. JavaScript stores the account summary and sends credentialed requests. Session responses put the access and refresh credentials in `Set-Cookie`, with no token field in the JSON.
 
@@ -80,18 +80,18 @@ The browser handles the cookies. JavaScript stores the account summary and sends
 | `role` | string | `CUSTOMER` or `ADMIN`. Public registrations always create customers |
 | `displayName` | string, optional | Absent from the token when unset. The REST account summary uses JSON `null` |
 | `email` | string | Login email, normalized to lower case for local accounts. The premium service uses this claim and reviews use `displayName` |
-| `jti` | string (UUID) | Unique per access token and used as the revocation key in the target |
+| `jti` | string (UUID) | Unique per access token and used as the `revoked:{jti}` key (merged on `main`, T109) |
 | `iat`, `exp` | integer | Whole epoch seconds. Default `exp = iat + 900` |
-| `sid` | string (UUID), planned | Refresh-token family ID when refresh is enabled |
-| `idp` | object, planned, SSO only | `provider`, Google's `sub` and Google's `email`. Exact JSON spelling of the provider value is proposed as `GOOGLE` |
+| `sid` | string (UUID), PR-only (`T112-B` `#85`) | Refresh-token family ID when rotating refresh is enabled |
+| `idp` | object, PR-only (`T112-C` `#86`), SSO only | `{"provider":"GOOGLE","sub":"...","email":"..."}` on Google SSO sessions |
 
-The current issuer omits `sub`, `iss`, `aud`, `sid`, `idp` and shard/country claims. Identity, gateway and shared-security verify the RS256 signature and expiry with a 60-second timestamp tolerance. The gateway and shared-security can decrypt JWE when configured. They still verify the inner signature. Verification keys are deployment configuration, with an X.509 SPKI PEM public key and the same Base64-encoded 32-byte JWE key for Identity and its verifiers. The baseline live gateway configuration permits plain JWS via `CP_GATEWAY_ACCESS_TOKEN_ACCEPT_PLAIN_JWS=true`. Coordinate enabling JWE in Identity and provisioning the verifier keys with T109 and T97, then set the gateway compatibility flag to `false` once the rollout can require JWE. Identity's current verifier reads JWS and must be updated in that rollout.
+On `main` (`1e286fd`), the issuer omits `sub`, `iss`, `aud`, `sid`, `idp` and shard/country claims. Identity (`AccessTokenEnvelope`), Gateway (`AccessTokenReader`) and `libs/shared-security` decrypt the JWE with the shared Base64-encoded 32-byte JWE key, verify the inner RS256 signature with Identity's X.509 SPKI PEM public key, and enforce expiry with a 60-second timestamp tolerance. Checked-in live deployment manifests (`deploy/live/services.yml` and `deploy/live/m4-cp.yml`, PR `#98`) set `CP_IDENTITY_ACCESS_TOKEN_ACCEPT_PLAIN_JWS=false` and `CP_GATEWAY_ACCESS_TOKEN_ACCEPT_PLAIN_JWS=false`, rejecting plain JWS without the JWE layer.
 
-The gateway already checks `jti` against the dedicated revocation store. Writing revocations on logout and checks in Identity and downstream shared security are part of the target design. Expiry is enforced by the token check. Revocation entries use the remaining validity of the token. T109 and gateway owners need to confirm their TTL and expiry tolerance agree.
+On `main` (`1e286fd`), Identity (`AccessTokenRevoker` / `RedisAccessRevocations`, T109 `#66`) writes `revoked:{jti}` on logout with TTL through `exp + 60s` (matching Nimbus's 60-second expiry tolerance), and Identity, Gateway, and `libs/shared-security` (`TokenRevocationStore`) all check `revoked:{jti}` against the dedicated revocation Redis, failing closed with `503 AUTH_STATE_UNAVAILABLE`.
 
-**Frontend behavior today** · T107 restores from `GET /me`. An absent session or missing account during restore results in a guest. On startup, a failed network call or service error also releases the route guards into guest state. A later `401 UNAUTHENTICATED` ends the frontend session and a protected page routes to sign-in with a return path. The hook named `refresh` re-reads `GET /me`. `401 INVALID_CREDENTIALS` is reported on the sign-in form.
+**Frontend behavior on `main` vs. open PRs** · On `main` (T107), startup restores from `GET /me`, an absent session or startup error enters guest state, and a later `401 UNAUTHENTICATED` ends the session and routes protected pages to sign-in with `returnTo`. T109 frontend lock-expiry and password-reset UI is in open PR `#76`; T110 profile/avatar UI is in open PR `#82`.
 
-**Ultimo target** · For ordinary protected calls, refresh once on `401 UNAUTHENTICATED` and replay the original call once if refresh succeeds. A replayed call cannot start another refresh. Exclude refresh itself and the explicit sign-out sequence in §3.6 from this automatic handling. A refresh refused with `401` clears both cookies and ends the frontend session. `403`, `429` and `503` preserve the cookies. Coordinate concurrent refreshes across tabs because reuse of a rotated credential revokes its family. The refresh flow and frontend retry are T112 work. See [T109](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/242) and [T112](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/245).
+**PR-only Ultimo frontend (`T112-D` `#87`)** · For ordinary protected calls, refresh once via single-flight `POST /api/identity/sessions/refresh` on `401 UNAUTHENTICATED` and replay the original call once if refresh succeeds (stopping replay on cross-tab account switch). Exclude refresh itself and the explicit sign-out preflight in §3.6 from automatic refresh. A refresh refused with `401` clears both cookies and ends the frontend session; `403`, `429` and `503` preserve cookies. See [T109](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/242) and [T112](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/245).
 
 ## 3. Implemented operations
 
@@ -117,14 +117,14 @@ Example `200`, shortened list.
 | Request field | Type | Required | Validation in the baseline |
 |---|---|---|---|
 | `email` | string | Yes | Trim, lowercase on storage, max 254 characters. Exactly one `@`. Local part and each domain label allow ASCII letters, digits, hyphen and underscore. Domain has at least two dot-separated labels |
-| `phone` | string | Yes | Trim and remove whitespace, hyphens and parentheses. The result must start with `+`, then 8–15 digits with a nonzero first digit. Store this E.164-shaped value. The baseline checks shape only. CP-REG-M03 also calls for a valid dialing code and fewer than 13 digits after it |
+| `phone` | string | Yes | Trim and remove whitespace, hyphens and parentheses. Must start with `+`, then 8–15 digits with a nonzero first digit, an assigned international calling code (`libphonenumber` 9.0.20 supported calling codes), and fewer than 13 national digits (merged on `main` in T109 `#66` / `d581f4a`; CP-REG-M03). Store this E.164 value. Sign-in (`PhoneNumber.parseLogin`) retains 8–15 digit shape lookup for older Simplex accounts with unassigned calling codes |
 | `countryCode` | string | Yes | Trim, uppercase, then require a country from §3.1 |
 | `birthday` | string (date) | Yes | Parse trimmed `YYYY-MM-DD`. No age or date-range rule |
 | `password` | string | Yes | At least 8 UTF-16 code units, including a digit, uppercase letter and a special character (non-letter/digit). The frontend applies the same rules. At most 72 UTF-8 bytes for bcrypt |
 | `confirmPassword` | string | Yes | Exact password match |
 | `passportNumber` | string or null | No | Trim, max 20 characters. Blank, null or omitted means absent |
 
-Other input fields are ignored, including any supplied role. The response is `201` with `customerId` (UUID string), normalized `email` (string) and `status` (string, `PENDING_ACTIVATION`). Identity reserves email and phone globally, creates the local customer and the activation outbox event in the residence shard, then confirms the reservation. A failed shard transaction rolls back the account and event and attempts to release the reservation. A crash before confirmation can leave a pending directory record. The baseline has no recovery job for that case. The notification is asynchronous.
+Other input fields are ignored, including any supplied role. The response is `201` with `customerId` (UUID string), normalized `email` (string) and `status` (string, `PENDING_ACTIVATION`). Identity reserves email and phone globally, creates the local customer and the activation outbox event in the residence shard, then confirms the reservation. On `main` (`1e286fd`), a failed shard transaction rolls back the account and event and attempts to release the reservation, and no background recovery job exists yet; shard-fenced ambiguous-commit safety and periodic recovery of expired `PENDING` reservations (for both local and Google accounts) are implemented PR-only in T112-E (`#89`). The notification is asynchronous.
 
 ```json
 {
@@ -182,9 +182,9 @@ Required `identifier` and `password` are nonblank strings. An identifier contain
 
 This **session summary** always carries `accountId` (UUID string), `role` (`CUSTOMER` or `ADMIN`) and `displayName` (string or null). Missing/blank fields give `400 INVALID_INPUT`. A nonblank invalid identifier, unknown account, wrong password or SSO-only account gets `401 INVALID_CREDENTIALS`. The service checks the password before returning `403 ACCOUNT_NOT_ACTIVATED`. An unavailable directory or shard gives `503 SERVICE_UNAVAILABLE`. These errors issue no access cookie.
 
-**Planned T109 lockout** · The account's email and phone share one failure counter. The fifth failure in 60 seconds locks it for 15 minutes and produces §5.2. `423 ACCOUNT_LOCKED` is non-retryable with `details.lockedUntil` (UTC timestamp). The lock expires or is lifted through §4.5. Counter or account-store failure returns `503 SERVICE_UNAVAILABLE` and grants no access. Successful verification clears the failure counter. Use the retryable availability error separately from credential errors.
+**Lockout (merged on `main`, T109 `#66`)** · The account's email and phone share one failure counter (`identity:login:fail:{customerId}` in Identity Cache Redis). The fifth failure in a rolling 60 seconds locks an active local account for 15 minutes (`account_lock`), commits a 1-hour password-reset token and `cp.account.locked` (§5.2) in the same shard transaction, and answers `423 ACCOUNT_LOCKED` (non-retryable) with `details.lockedUntil` (UTC timestamp). The lock expires automatically on the next attempt after `lockedUntil` or is lifted early through §4.5. Counter or account-store failure returns `503 SERVICE_UNAVAILABLE` and grants no access. Successful verification or password reset clears the failure counter.
 
-Example of a planned lockout response.
+Example lockout response.
 
 ```json
 {
@@ -198,11 +198,11 @@ Example of a planned lockout response.
 }
 ```
 
-**Planned Ultimo breaker** · The gateway skips an unavailable password sign-in instance, probes for recovery and resumes traffic when it recovers. `5xx` or transport failures count against the breaker. `4xx`, including lockout, do not. If neither instance can serve sign-in, the gateway returns `503 LOGIN_UNAVAILABLE` with `Retry-After: 10`. Google paths are outside this breaker.
+**Gateway sign-in breaker (merged on `main`, T157 `#104`/`#106`)** · The gateway (`SignInBreakerFilter` / `SignInCircuitBreakers` and `InstanceFailoverFilter`) skips an unavailable password sign-in instance, probes for recovery and resumes traffic when it recovers. `5xx` or transport failures count against the breaker; `4xx`, including lockout, do not. If neither instance can serve sign-in, the gateway returns `503 LOGIN_UNAVAILABLE` with `Retry-After: 10`. Google paths are outside this breaker. See [API Gateway §6](08-api-gateway.md).
 
 ### 3.6 DELETE /api/identity/sessions/current
 
-No body or parameters. It works with a missing, expired or invalid access cookie, subject to gateway CSRF. The baseline returns empty `204` and clears both cookies, with no server-side revocation.
+No body or parameters. It works with a missing, expired or invalid access cookie, subject to gateway CSRF. On `main` (`1e286fd`, T109 `#66`), when a usable `cp_access` cookie is present, Identity verifies the token and writes `revoked:{jti}` to the dedicated Token Revocation Store through `exp + 60s` before clearing both cookies and returning empty `204`. If the revocation store is unavailable, Identity returns retryable `503 AUTH_STATE_UNAVAILABLE` and leaves cookies intact for retry. A missing, expired or invalid cookie still permits browser cookie clearing (`204`).
 
 ```http
 HTTP/1.1 204 No Content
@@ -210,11 +210,11 @@ Set-Cookie: cp_access=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict
 Set-Cookie: cp_refresh=; Path=/api/identity/sessions/refresh; Max-Age=0; Secure; HttpOnly; SameSite=Strict
 ```
 
-Today the frontend calls the public DELETE directly and clears its local session even if the call fails. The cookies may still be present if the server did not clear them.
+On `main` (T107 frontend), the client calls the public DELETE directly and clears its local session.
 
-**Planned revocation** · Identity verifies the access token, records `revoked:{jti}` for its remaining lifetime and, when `sid` exists, revokes every refresh token in that family before clearing both cookies. The browser sends `cp_refresh` only to `/api/identity/sessions/refresh`. SDD §11 therefore requires one refresh before revoking a session whose access token has expired. The new access token carries the same family's `sid`, which Identity can read on logout. The frontend never reads either session cookie. SDD §5 labels logout as Session. Keeping public gateway entry for cookie clearing is a compatibility proposal based on the current route. With public entry, an empty `204` can mean browser cookie clearing alone when no usable token reaches Identity.
+**PR-only refresh-family revocation (`T112-B` `#85` & `T112-D` `#87`)** · When `sid` is present on a verified `cp_access`, Identity revokes every refresh token in that family on the owning shard *before* writing `revoked:{jti}` (returning `503 SERVICE_UNAVAILABLE` and leaving both cookies intact if the shard is down or migrating, so a failed logout never leaves `cp_refresh` live to resurrect the session). The browser sends `cp_refresh` only to `/api/identity/sessions/refresh`; SDD §11 therefore requires one refresh before revoking a session whose access token has expired so the new access token carries `sid`. Public gateway entry is preserved so browser cookie cleanup still works when no usable token reaches Identity.
 
-**Planned frontend sequence once refresh is available** · When the client needs to establish whether access still works, use a credentialed `GET /api/identity/me` as a proposed preflight and handle its result within sign-out. A successful check allows the DELETE to proceed. A known expired or missing access token, including a preflight `401 UNAUTHENTICATED`, takes the refresh path first. Sending DELETE before that refresh could clear the only credential that can recover `sid`. When a refresh is already in progress, wait for its result instead of rotating again.
+**PR-only frontend preflight once refresh is available (`T112-D` `#87`)** · When the client needs to establish whether access still works, use a credentialed `GET /api/identity/me` preflight and handle its result within sign-out. A successful check allows the DELETE to proceed. A known expired or missing access token, including a preflight `401 UNAUTHENTICATED`, takes the refresh path first. Sending DELETE before that refresh could clear the only credential that can recover `sid`. When a refresh is already in progress, wait for its result instead of rotating again.
 
 | Result | Frontend action and outcome |
 |---|---|
@@ -227,7 +227,7 @@ A timeout or lost response can leave refresh rotation or logout revocation unres
 
 ### 3.7 GET /api/identity/me
 
-No body or parameters. `200` returns the session summary plus `email` and `phone` (strings) and `countryCode` (ISO alpha-2 string) from the caller's current account. The baseline keeps birthday and passport out of this response. It is used during startup and after a planned Google callback. No cookies are issued. `401 UNAUTHENTICATED` indicates an invalid/missing session. `404 ACCOUNT_NOT_FOUND` indicates that the verified caller's account no longer resolves. The read can return `503 SERVICE_UNAVAILABLE` if its directory or shard is unavailable.
+No body or parameters. `200` returns the session summary plus `email` and `phone` (strings) and `countryCode` (ISO alpha-2 string) from the caller's current account. On `main` (`1e286fd`), `GET /me` verifies JWE + RS256 + `revoked:{jti}` (`503 AUTH_STATE_UNAVAILABLE` if the revocation store cannot be checked) and omits `birthday` and `passportNumber` (those customer-only fields are PR-only in T110 `#79`/`#82`). It is used during startup and after a Google callback. No cookies are issued. `401 UNAUTHENTICATED` indicates an invalid, expired, revoked or missing session. `404 ACCOUNT_NOT_FOUND` indicates that the verified caller's account no longer resolves. The read can return `503 SERVICE_UNAVAILABLE` if its directory or shard is unavailable.
 
 ```json
 {
@@ -245,7 +245,7 @@ No body or parameters. `200` returns the session summary plus `email` and `phone
 
 ## 4. Planned operations
 
-The methods, paths, access policy, business behavior and cookie design come from SDD §§5–7 and the tasks below. Proposed wire details include field names where the SDD gives only behavior, HTTP statuses and errors where it gives none, front-end redirect destinations, and avatar upload limits. These details are for owner review before clients depend on them.
+Section headings below retain their stable 2.0.0 numbering and anchors. **§4.5 (`POST /api/identity/password-resets`) is now implemented and merged on `main` (`1e286fd`, T109 `#66`)**, with its frontend page in open PR `#76`. **§§4.1–4.4** (`T112` Google SSO and rotating refresh, PRs `#84–#87`) and **§§4.6–4.8** (`T110` profile editing and avatars, PRs `#79–#82`) are implemented **PR-only** (not yet merged on `main`). Checked-in live manifests (`deploy/live/services.yml`) already pre-wire the Cloudflare R2 avatar storage env vars (`#103`) while the service avatar routes themselves remain PR-only.
 
 ### 4.1 GET /api/identity/sso/google
 
@@ -305,7 +305,9 @@ X-XSRF-TOKEN: <csrf-token>
 
 ### 4.5 POST /api/identity/password-resets
 
-Identity owns password updates and lock release. Notification delivers the link in §5.2. The planned frontend form at `/reset-password?customerId=…&token=…` collects the password and confirmation. Use the link values in the POST after the customer submits the form. Fetching the link consumes nothing. Proposed required JSON fields are `customerId` (UUID string), `token` (nonblank opaque string), `password` and `confirmPassword` (strings with the password and exact-match rules in §3.2).
+**Status:** Merged on `main` (`1e286fd`, T109 `#66` — `PasswordResetController` and `ResetPasswordService`); refresh-family revoke-all is PR-only (`T112-B` `#85`), and the `/reset-password` frontend view is in open PR `#76`.
+
+Identity owns password updates and lock release. Notification delivers the link in §5.2 (`AccountLockedListener`, merged on `main`). The frontend form at `/reset-password?customerId=…&token=…` collects the password and confirmation and sends the POST only after explicit submission; fetching the link consumes nothing. Required JSON fields are `customerId` (UUID string), `token` (nonblank opaque string), `password` and `confirmPassword` (strings with the password and exact-match rules in §3.2).
 
 ```json
 {
@@ -316,9 +318,9 @@ Identity owns password updates and lock release. Notification delivers the link 
 }
 ```
 
-Proposed empty `204 No Content`. The server changes the local password hash, consumes the one-time token, releases any active lock and revokes all refresh families of the account. The link expires after one hour from issuance, independently of the 15-minute lock. No session is established by a reset. Already-issued access tokens can remain valid until expiry under the SDD's per-`jti` design. An SSO account cannot acquire a local password through this flow.
+Returns empty `204 No Content`. In one shard transaction, the server consumes the one-time token, invalidates the account's other outstanding password-reset tokens, saves the new bcrypt hash, releases any active lock (`release_type = PASSWORD_RESET`), and clears the failed-login counter (and, in PR-only `T112-B` `#85`, revokes all refresh families of the account). The link expires after one hour from issuance, independently of the 15-minute lock. No session is established by a reset. Already-issued access tokens remain valid until expiry or individual logout. An SSO account cannot acquire a local password through this flow.
 
-Proposed `400 INVALID_INPUT` for the form, `400 RESET_LINK_INVALID` for an unknown, used or mismatched token, `410 RESET_LINK_EXPIRED` for an expired unused token, and `503 SERVICE_UNAVAILABLE` if the required store is down. The baseline exception handler already reserves the `RESET_LINK_*` names by token purpose. It has no password reset controller.
+Errors: `400 INVALID_INPUT` for invalid form fields, `400 RESET_LINK_INVALID` for an unknown, used or mismatched token, `410 RESET_LINK_EXPIRED` for an expired unused token, and `503 SERVICE_UNAVAILABLE` if a required store is down.
 
 ### 4.6 PUT /api/identity/me
 
@@ -401,8 +403,8 @@ Both topics are CP-internal, keyed by the UUID text of `customerId`. Identity is
 
 | Topic | `type` | Version | Producer state | Consumer state |
 |---|---|---|---|---|
-| `cp.account.registered` | `AccountRegistered` | 1 | Implemented, T106 | Implemented, T94 |
-| `cp.account.locked` | `AccountLocked` | 1 | Planned, T109 | Implemented, T109 |
+| `cp.account.registered` | `AccountRegistered` | 1 | Merged on `main`, T106 | Merged on `main`, T94 |
+| `cp.account.locked` | `AccountLocked` | 1 | Merged on `main`, T109 (`#66`) | Merged on `main`, T109 |
 
 These are one-way events. The envelope requires UUID strings `messageId` and `correlationId`, string `type`, integer `version`, `source: "CP"`, UTC timestamp `sentAt` and the typed object `payload`. `replyTo`, `attempt`, `status` and `error` are absent. `sentAt` is stamped when the event is created. During an outbox redelivery the same stored envelope is sent, preserving its `messageId`. A newly issued link is a new business event with new IDs.
 
@@ -438,16 +440,18 @@ Record key `a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62`. Value example.
 
 ### 5.2 cp.account.locked
 
-On the transition into a 15-minute lock (§3.5), the account lock, a one-time password-reset token and the outbox event commit in the same shard transaction. Publish once per lock transition. Further attempts during that lock use the existing lock expiry. `correlationId` is proposed as the reset token record UUID, mirroring activation. Notification sends the lock email including the reset link.
+**Status:** Producer (`AccountLockedEventPublisher`, T109 `#66`) and consumer (`AccountLockedListener`, T109) are both **implemented and merged on `main`** (`1e286fd`). Live deploy config (`deploy/live/services.yml`) sets `CP_IDENTITY_PASSWORD_RESET_PAGE_URL=https://app-cp.roomscanner.me/reset-password`.
+
+On the transition into a 15-minute lock (§3.5), the account lock, a one-time password-reset token and the outbox event commit in the same shard transaction. Published once per lock transition; further attempts during that lock return the existing lock expiry without emitting a second event. `correlationId` is the reset token record UUID (`token_id`), mirroring `cp.account.registered`. Notification sends the lock email including the reset link.
 
 | Payload field | Type | Required | Producer and consumer rule |
 |---|---|---|---|
 | `customerId` | string (UUID) | Yes | Same as record key |
 | `email` | string | Yes | Local login email, max 254 characters |
 | `lockedUntil` | timestamp | Yes | Lock start plus 15 minutes |
-| `resetUrl` | string (URL) | Yes | CP frontend `/reset-password` with `customerId` and one-time `token`, max 500 characters per Notification's draft |
+| `resetUrl` | string (URL) | Yes | Configured CP frontend `/reset-password` with `customerId` and one-time `token`, max 500 characters |
 
-The four payload fields match Notifications §4.2. The producer URL follows SDD §6 and the reset form in §4.5. Reset-token expiry stays server-side.
+The four payload fields and `resetUrl` query format (`customerId` + `token`) match Notifications §4.2 (aligned in contract PR `#15`). Reset-token expiry (1 hour) stays server-side.
 
 Record key `a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62`. Value example.
 
@@ -479,52 +483,55 @@ Record key `a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62`. Value example.
 
 | Dependency | Effect |
 |---|---|
-| Identity instance | The gateway can route to the other healthy instance. Without an available instance the gateway returns `503 SERVICE_UNAVAILABLE`. The password-specific breaker result is planned in §3.5 |
-| Directory and account shards | Baseline routing reads the directory directly. An unavailable shard only affects accounts that map to it. Target cached routes can still locate a healthy shard during a directory outage. New registrations and target routing cache misses need the directory |
-| Identity Cache (planned) | Missing shard-route hints can fall back to the directory. If the failed-attempt counter cannot be checked, password sign-in returns retryable `503 SERVICE_UNAVAILABLE` and issues no session |
-| Dedicated token-revocation store | Checked authenticated requests fail closed with `503 AUTH_STATE_UNAVAILABLE`. See §3.6 for the public logout path and its proposed revocation failure behavior |
-| Google or object storage (planned) | Google failure affects SSO only. Avatar store failure affects the upload and display paths only |
+| Identity instance | Merged on `main` (T157 `#104`/`#106`): Gateway fails over to the other healthy instance (`InstanceFailoverFilter`), returns `503 SERVICE_UNAVAILABLE` if none answers, and guards password sign-in with `SignInBreakerFilter` (`503 LOGIN_UNAVAILABLE`, `Retry-After: 10`) |
+| Directory and account shards | On `main`, routing reads the directory directly and an unavailable shard affects only accounts mapped to it. PR-only (`T112-A` `#84`): Redis cached routes keep warm lookups serving during a directory outage, and independent per-shard circuit breakers isolate a failing shard |
+| Identity Cache | Merged on `main` (T109 `#66`): failed-login counter (`identity:login:fail:*`) fails closed (`503 SERVICE_UNAVAILABLE`, no session issued). PR-only (`T112-A` `#84`): missing/unavailable shard-route hints fall back to `identity_directory` |
+| Dedicated token-revocation store | Merged on `main` (T109 `#66`): checked authenticated requests and logout (`DELETE /sessions/current`) fail closed with `503 AUTH_STATE_UNAVAILABLE`; logout preserves cookies for retry |
+| Google or object storage (PR-only) | Google failure (`T112-C` `#86`) affects SSO only (`503 GOOGLE_UNAVAILABLE`). Avatar store failure (`T110-C` `#81`; live R2 env vars pre-wired in `#103`) affects avatar upload/read only (`503 SERVICE_UNAVAILABLE`) |
 | Kafka, Notification or SMTP | Account and link changes rely on the shard outbox. See §5.3 for delivery and recovery |
 
 ## 7. Changes from 1.0.0
 
-| Change in the 2.0.0 identity part | Where |
-|---|---|
-| Added seven implemented CP frontend identity business operations and documented the diagnostic separately | §3 |
-| Added eight planned operations for Google SSO, session refresh, password reset, profile edit and avatar upload/read | §4 |
-| Added application cookie and claims contracts, gateway CSRF, baseline JWS and planned JWE rollout, lockout and revocation behavior | §§1–4 |
-| Added CP-internal `cp.account.registered` and `cp.account.locked` producer contracts and Notification delivery rules | §5 |
+| Change in the 2.0.0 identity part | Status vs. `main` (`1e286fd`) | Where |
+|---|---|---|
+| Added eight CP frontend identity business operations (`GET /countries`, `POST /registrations` with 8–15 digit calling-code check, `POST /activations`, `POST /activations/resends`, `POST /sessions` with lockout, `DELETE /sessions/current` with `jti` revocation, `GET /me`, `POST /password-resets`) and documented the `GET /hello` diagnostic separately | Merged on `main` (T106 + T109 `#66`; T109 frontend UI in open PR `#76`) | §§3, 4.5 |
+| Added seven Ultimo/Profile operations for Google SSO (`GET /sso/google`, `GET /sso/google/callback`, `POST /sso/google/registrations`), rotating refresh (`POST /sessions/refresh`), profile edit (`PUT /me`) and avatars (`PUT /me/avatar`, `GET /me/avatar`) | PR-only (`T110` `#79–#82`, `T112` `#84–#87`, `#89`; not merged on `main`) | §§4.1–4.4, 4.6–4.8 |
+| Added application cookie and claims contracts, gateway CSRF, JWE-wrapped RS256 access tokens (JWE-only in checked-in live deploy manifests `#98`), lockout, `jti` revocation (`exp + 60s`), and Gateway password sign-in circuit breaker (`T157` `#104`/`#106`) | Merged on `main` (T109 + T157); `sid`/`idp` refresh & SSO claims and per-shard routing cache/breakers are PR-only (`T112`) | §§1–4, 6 |
+| Added CP-internal `cp.account.registered` and `cp.account.locked` producer contracts and Notification consumer delivery rules | Both producers and consumers merged on `main` (T94, T106, T109 `#66`) | §5 |
 
-Contract 1.0.0 contains no identity-owned HTTP interface or Kafka topic. Its SSO-email allowance for booking remains part of the order/booking integration. Identity adds no PP or PMS interface. The per-part changes above feed the shared T138 changelog.
+Contract 1.0.0 contains no identity-owned HTTP interface or Kafka topic. Its SSO-email allowance for booking remains part of the order/booking integration. Identity adds no PP or PMS interface. The per-part changes above feed the shared T138 changelog (PR `#16`, `README.md`, which remains owned by T138 and is not edited here).
 
 ## 8. Requirements and review
 
-| Requirement | Coverage |
+| Requirement | Coverage (vs. code `main` `1e286fd`) |
 |---|---|
-| CP-REG-S01 to S04, CP-REG-M01 to M04 | Country list, limited registration form, duplicate handling, input checks, activation, resend and activation email (§§3.1–3.5, 5.1). Full phone calling-code validation remains a gap |
-| CP-REG-U01 to U03 | Google registration and no local password or local email validation (§§4.1–4.3, planned), residence-based placement (§3.2, implemented) |
-| CP-LOGIN-S01, S02 | Password sign-in by either identifier and signed access claims (§§2, 3.5) |
-| CP-LOGIN-M01 to M04, C1 | T109 JWE, lockout, reset, logout revocation and dedicated Redis (§§2, 3.5–3.6, 4.5, 5.2) |
-| CP-LOGIN-U01, U02 | Google provider identity in the application JWE and local/SSO refresh (§§2, 4.1–4.4, planned) |
-| CP-LOGIN-U03, U04, U06 | Route directly to one shard (implemented) and add Redis routing and password sign-in circuit breaker (§§3.5, 6, planned) |
-| CP-PROFILE-S01, M01, U01, U02 | Own-account read (§3.7, implemented), own-profile editing and persistence, avatar processing and shard migration (§§4.6–4.8, planned) |
-| BE-M05, BE-U04, BE-U07, BE-U08, TW-M01, TW-U04 | Data minimisation, rate limits, availability errors and planned breaker, operation and event payloads and examples (§§1–6) |
+| CP-REG-S01 to S04, CP-REG-M01 to M04 | **Merged on `main`** (T106 + T109 `#66` / `d581f4a`): country list, registration form, duplicate handling, password/email/8–15 digit libphonenumber calling-code validation (`PhoneNumber.parse`), activation, resend and `cp.account.registered` (§§3.1–3.4, 5.1) |
+| CP-REG-U01 to U03 | Residence-based placement **merged on `main`** (§3.2); Google SSO registration without local password/email regex **PR-only** (`T112-C/D` `#86`/`#87`, §§4.1–4.3); fenced expired `PENDING` registration recovery **PR-only** (`T112-E` `#89`) |
+| CP-LOGIN-S01, S02 | **Merged on `main`**: password sign-in by email or phone and signed access claims (§§2, 3.5) |
+| CP-LOGIN-M01 to M04, C1 | **Merged on `main`** (T109 `#66`, `#67`, `#98`): JWE access tokens (JWE-only on live config), lockout, `cp.account.locked`, `POST /password-resets`, logout `jti` revocation and dedicated revocation Redis (§§2, 3.5–3.6, 4.5, 5.2); T109 frontend lock/reset UI in open PR `#76` |
+| CP-LOGIN-U01, U02 | **PR-only** (`T112-B/C/D` `#85–#87`): Google `idp` claim and rotating `cp_refresh` sessions (§§2, 4.1–4.4) |
+| CP-LOGIN-U03, U04, U06 | Single-shard routing and Gateway password sign-in breaker **merged on `main`** (`T106`, `T157` `#104`); Redis routing cache and independent per-shard DB breakers **PR-only** (`T112-A` `#84`, §§3.5, 6) |
+| CP-PROFILE-S01, M01, U01, U02 | Basic `GET /me` **merged on `main`** (§3.7); customer profile fields, `PUT /me`, cross-shard account migration, and `PUT`/`GET /me/avatar` (including EXIF orientation before crop/resize) **PR-only** (`T110` `#79–#82`, §§4.6–4.8; live R2 env vars pre-wired in `#103`) |
+| BE-M05, BE-U04, BE-U07, BE-U08, TW-M01, TW-U04 | Data minimisation, rate limits, availability errors and merged Gateway breaker, operation and event payloads and examples (§§1–6) |
 
-Suggested T108 review samples are `POST /api/identity/registrations` and `cp.account.registered`. Compare the request and response records to `RegistrationController`, and compare the topic key, envelope type, version and four payload fields to `AccountRegisteredEventPublisher` and the notification consumer. `IdentityFlowTest` covers both operations through the shard outbox. For planned behavior, compare paths to SDD §5 and the lock payload to SDD §7 and Notification §4.2.
+### Code-verified traces on `main` (`1e286fd`)
 
-### Decisions to close during implementation review
+1. **Trace 1 — Local registration & `cp.account.registered` (`§3.2`, `§5.1`):** Gateway `AccessRule` (`PUBLIC`, `CHECKED`, `SIGN_UP`) forwards `POST /api/identity/registrations` -> `RegistrationController.register` -> `RegisterCustomerService.register` -> `RegistrationForm.validate` (`EmailAddress.parse`, `PhoneNumber.parse` enforcing 8–15 digits + libphonenumber `CALLING_CODES` + `< 13` national digits, `PasswordPolicy` 72-byte UTF-8 cap) -> `CustomerDirectoryPersistenceAdapter.reserve` -> shard transaction (`CustomerAccountPersistenceAdapter.insert` + `AccountRegisteredEventPublisher.accountRegistered` appending `AccountRegistered` v1 to `outbox_message` on `cp.account.registered`, key `customerId`, `correlationId = tokenId`) -> `confirm` -> `notification-service` `AccountRegisteredListener`. Covered by `PhoneNumberTest` and `IdentityFlowTest.registerActivateAndSignIn`.
+2. **Trace 2 — Failed sign-in lockout, `cp.account.locked` & `POST /api/identity/password-resets` (`§3.5`, `§4.5`, `§5.2`):** Gateway `AccessRule` (`PUBLIC`, `IGNORED`, `SIGN_IN`) + `SignInBreakerFilter` forwards `POST /api/identity/sessions` -> `SessionController.signIn` -> `SignInService` + `RedisLoginFailures` (`identity:login:fail:{customerId}`, 5th wrong password in 60s) -> shard transaction (`AccountLockPersistenceAdapter` + 1-hour `PASSWORD_RESET` token + `AccountLockedEventPublisher.accountLocked` appending `AccountLocked` v1 on `cp.account.locked`, key `customerId`, `correlationId = resetLink.token().tokenId()`, `resetUrl = {pageUrl}?customerId={id}&token={token}`) -> `423 ACCOUNT_LOCKED` (`details.lockedUntil`) -> `notification-service` `AccountLockedListener` (`LockEmailService`) -> customer submits `POST /api/identity/password-resets` (`PasswordResetController.reset` -> `ResetPasswordService.reset`, `204 No Content`, consumes token, invalidates sibling reset tokens, updates bcrypt hash, clears failure counter, releases lock). Covered by `IdentityFlowTest.concurrentMixedIdentifiersCreateOneLockAndOneResetEvent` and `aResetInvalidatesSiblingLinksAcrossLockCyclesButLeavesOtherLinksAlone`.
 
-| Owners | Decision |
+### Decisions closed on `main` vs. open PR-only items
+
+| Owners | Status & decision |
 |---|---|
-| T109 and Gateway | Confirm revocation TTL and clock tolerance, logout errors and retry after a partial revocation, JWE rollout and the switch from signed-only compatibility. Complete the dialing-code validation required by CP-REG-M03 |
-| T109 and Notification | Confirm reset request/response details and lock event correlation ID. Notifications §4.2 shows only `token` in its example `resetUrl`. The Notification owner can align the example with the SDD link, which contains both `customerId` and `token` |
-| T110 and frontend | Confirm profile field inclusion and edit rules, especially provider email and passport, and avatar upload media, size limit and response |
-| T112, frontend and Gateway | Confirm SSO redirect/error values and `idp.provider` spelling, `/me` session restore after callback, logout preflight and refresh coordination, and the breaker rollout |
+| T109 and Gateway | **Closed on `main` (`#66`, `#67`, `#98`, `#104`):** `revoked:{jti}` uses `exp + 60s` matching Nimbus clock skew; logout returns `503 AUTH_STATE_UNAVAILABLE` preserving cookies; live config enforces JWE-only (`ACCEPT_PLAIN_JWS=false`); `PhoneNumber.parse` enforces 8–15 digits + libphonenumber calling codes + `< 13` national digits (frontend aligned in PR `#76`); Gateway sign-in breaker is merged (`T157`) |
+| T109 and Notification | **Closed on `main` (`#66`, contract `#15` & `#19`):** `POST /password-resets` returns `204`; `AccountLockedEventPublisher` sets `correlationId = reset token UUID` and emits `resetUrl` with both `customerId` and `token`, matching Notifications §4.2 and `AccountLockedListener` |
+| T110 and frontend | **PR-only (`#79–#82`):** Review & merge customer `GET /me` additions (`birthday`/`passportNumber`), `PUT /me` cross-shard migration, and `PUT`/`GET /me/avatar` (5 MiB JPEG/PNG/WebP -> EXIF-oriented 256×256 WebP in private S3/R2) |
+| T112 and frontend | **PR-only (`#84–#87`, `#89`):** Review & merge Redis route cache, per-shard DB breakers, rotating `cp_refresh` (`sid`), Google OIDC (`idp.provider = "GOOGLE"`, `/sign-up/google`, `/sign-in?ssoError=GOOGLE_SIGN_IN_CANCELLED`), frontend single-flight refresh & logout preflight, and expired `PENDING` registration recovery |
 
 ### Sources
 
 - [T108 issue and acceptance criteria](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/241), [T109 Medium](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/242), [T110 Profile](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/243), [T112 Ultimo](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/245) and [T138 integration](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/271).
 - Master `df50b03`. [Identity SDD](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/blob/df50b03ee8cb03a3f795b99a7fa22d60e9bd5898/technical-documents/sdd/18-identity-service-container.md), [Identity data model](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/blob/df50b03ee8cb03a3f795b99a7fa22d60e9bd5898/technical-documents/sdd/14-identity-service-data-model.md), [Frontend container](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/blob/df50b03ee8cb03a3f795b99a7fa22d60e9bd5898/technical-documents/c4/02-container-frontend.md), [account wireframes](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/blob/df50b03ee8cb03a3f795b99a7fa22d60e9bd5898/technical-documents/wireframes/03-identity-wireframes.md), [CP SRS §§2.1–2.3](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/blob/df50b03ee8cb03a3f795b99a7fa22d60e9bd5898/assignment-requirements/CustomerPortalSRS_v1.2.pdf#page=3) and [Common Requirements](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/blob/df50b03ee8cb03a3f795b99a7fa22d60e9bd5898/assignment-requirements/CommonRequirements_v1.1.pdf).
-- Code `a93c12e`. [Identity API notes](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/services/identity/API.md), [controllers](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/a93c12eaea15117d60489014724e045faa7944d8/services/identity/src/main/java/com/roomscanner/cp/identity/adapter/in/web), [domain validators](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/a93c12eaea15117d60489014724e045faa7944d8/services/identity/src/main/java/com/roomscanner/cp/identity/domain), [producer](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/a93c12eaea15117d60489014724e045faa7944d8/services/identity/src/main/java/com/roomscanner/cp/identity/adapter/out/messaging) and [IdentityFlowTest](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/services/identity/src/test/java/com/roomscanner/cp/identity/IdentityFlowTest.java).
-- Code `a93c12e` integration. [Gateway access rules](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/gateway/src/main/java/com/roomscanner/cp/gateway/AccessRule.java), [Gateway security tests](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/gateway/src/test/java/com/roomscanner/cp/gateway/SecurityFilterTest.java), [live gateway configuration](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/deploy/live/m4-cp.yml), [shared security](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/libs/shared-security/README.md), [frontend session and HTTP client](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/a93c12eaea15117d60489014724e045faa7944d8/frontend/src/shared/api), [activation consumer](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/services/notification/src/main/java/com/roomscanner/cp/notification/adapter/in/messaging/AccountRegisteredListener.java) and [shared Kafka](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/a93c12eaea15117d60489014724e045faa7944d8/libs/shared-kafka/README.md).
-- Contract baseline `995cb80`, [v1.0.0 comparison tree](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/tree/7fe521c) and [shared Kafka topic table](../02-kafka-topics.md).
+- Code `main` `1e286fd` (merged T106 + T109 `#66`/`#67`/`#98` + T110 live R2 env `#103` + T157 gateway breaker `#104`/`#106`). [Identity API notes](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/services/identity/API.md), [controllers](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/services/identity/src/main/java/com/roomscanner/cp/identity/adapter/in/web), [domain validators](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/services/identity/src/main/java/com/roomscanner/cp/identity/domain), [producers](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/services/identity/src/main/java/com/roomscanner/cp/identity/adapter/out/messaging), [IdentityFlowTest](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/services/identity/src/test/java/com/roomscanner/cp/identity/IdentityFlowTest.java), [live services manifest](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/deploy/live/services.yml), [live gateway manifest](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/deploy/live/m4-cp.yml), [Gateway access rules](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/gateway/src/main/java/com/roomscanner/cp/gateway/AccessRule.java), [shared security](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/libs/shared-security/README.md), and [Notification lock consumer](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/blob/1e286fdd2dd001a7c5471d327f06aeb1e2bb5174/services/notification/src/main/java/com/roomscanner/cp/notification/adapter/in/messaging/AccountLockedListener.java).
+- Open PRs (not yet merged on `main`): `#76` (`T109-account-frontend`), `#79–#82` (`T110-A/B/C/D`), `#84–#87` & `#89` (`T112-A/B/C/D/E`).
+- Contract baseline `9fd4fda`, [v1.0.0 comparison tree](https://github.com/8Knights-Squad-System-Architecture/squad-9-room-scanner-api-contract/tree/7fe521c) and [shared Kafka topic table](../02-kafka-topics.md).
