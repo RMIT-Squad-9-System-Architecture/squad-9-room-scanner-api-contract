@@ -189,7 +189,7 @@ notification-service creates these topics, with 3 partitions each (conventions 8
 | Topic | Producer | Key | Payload type | Version | Retention | What the customer gets | Status |
 |---|---|---|---|---|---|---|---|
 | `cp.account.registered` | identity-service | `customerId` | `AccountRegistered` | 1 | 24 hours | Activation email | T94 (#12); producer T106, on `main` |
-| `cp.account.locked` | identity-service | `customerId` | `AccountLocked` | 1 | 24 hours | Email with a password-reset link | T109 (#68), on `main`; producer T109 (#66), not on `main` yet |
+| `cp.account.locked` | identity-service | `customerId` | `AccountLocked` | 1 | 24 hours | Email with a password-reset link | T109 (#68), on `main`; producer T109 (#66), on `main` |
 | `cp.order.outcome` | order-service | `orderId` | `OrderOutcome` | 1 | Broker default | Booking emails and the cancellation notice | T145 (#32); producer T126 |
 | `cp.notification.requested` | premium-service | `customerId` | `NotificationRequested` | 1 | Broker default | Event suggestion; Premium expiry email | T102; producer T137 (#31) |
 
@@ -230,7 +230,7 @@ Sent when a customer registers (CP-REG-S03) and when the customer asks for a new
 
 ### 4.2 `cp.account.locked`
 
-Sent when five failed sign-ins lock an account (CP-LOGIN-M02). notification-service already reads it (cps-customer-portal-code#68, on `main`). identity-service does not send it on `main` yet (cps-customer-portal-code#66).
+Sent when five failed sign-ins lock an account (CP-LOGIN-M02). notification-service already reads it (cps-customer-portal-code#68, on `main`). identity-service sends it (cps-customer-portal-code#66, on `main`).
 
 | Field | Type | Required | Rule |
 |---|---|---|---|
