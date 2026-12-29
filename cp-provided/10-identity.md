@@ -490,7 +490,7 @@ Record key `a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62`. Value example.
 | Directory and account shards | On `main`, routing reads the directory directly and an unavailable shard affects only accounts mapped to it. PR-only (`T112-A` `#84`): Redis cached routes keep warm lookups serving during a directory outage, and independent per-shard circuit breakers isolate a failing shard |
 | Identity Cache | Merged on `main` (T109 `#66`): failed-login counter (`identity:login:fail:*`) fails closed (`503 SERVICE_UNAVAILABLE`, no session issued). PR-only (`T112-A` `#84`): missing/unavailable shard-route hints fall back to `identity_directory` |
 | Dedicated token-revocation store | Merged on `main` (T109 `#66`): checked authenticated requests and logout (`DELETE /sessions/current`) fail closed with `503 AUTH_STATE_UNAVAILABLE`; logout preserves cookies for retry |
-| Google or object storage (PR-only) | Google failure (`T112-C` `#86`) affects SSO only (`503 GOOGLE_UNAVAILABLE`). Avatar store failure (`T110-C` `#81`; live R2 env vars pre-wired in `#103`) affects avatar upload/read only (`503 SERVICE_UNAVAILABLE`) |
+| Google or object storage (PR-only) | Google failure (`T112-C` `#86`) affects SSO only (`302` to `/sign-in?ssoError=GOOGLE_UNAVAILABLE` on `GET /sso/google` and `/callback`, clearing `cp_sso` on callback). Avatar store failure (`T110-C` `#81`; live R2 env vars pre-wired in `#103`) affects avatar upload/read only (`503 SERVICE_UNAVAILABLE`) |
 | Kafka, Notification or SMTP | Account and link changes rely on the shard outbox. See §5.3 for delivery and recovery |
 
 ## 7. Changes from 1.0.0
