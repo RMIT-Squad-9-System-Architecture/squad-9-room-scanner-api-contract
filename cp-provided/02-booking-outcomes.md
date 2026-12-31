@@ -8,7 +8,7 @@ PP tells CP what happened to a booking. CP uses the outcome to email the custome
 |---|---|---|---|
 | CP-API-04 | `POST {CP}/booking-outcomes` | PP publishes `BookingOutcome` on `rs.booking.outcome` | PP-MONEY-S01, PP-MONEY-M03, CP-MONEY-S01, CP-MONEY-U02 |
 
-CP owner: order-service. At Simplex and Medium the API Gateway routes `{CP}/booking-outcomes` to order-service. At Ultimo order-service reads `rs.booking.outcome` with a dedicated consumer in the group `cp-order-booking-outcome`.
+CP owner: order-service. At Simplex and Medium the API Gateway routes `{CP}/booking-outcomes` to order-service. At Ultimo order-service reads `rs.booking.outcome` with a dedicated consumer in the group `cp-order-booking-outcomes`.
 
 ## When PP sends an outcome
 
