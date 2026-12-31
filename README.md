@@ -4,11 +4,46 @@ API contract between the two subsystems of the RoomScanner squad: **Customer Por
 
 | Item | Value |
 |---|---|
-| Version | 1.0.0 |
-| Milestone | Milestone 1, due 2026-12-04 18:00 |
-| Contract due | 2026-11-20 18:00 (TW-S06: Friday of week N-2) |
-| Next version due | 2027-01-01 18:00, for Milestone 2 |
-| Transports | REST with partner authentication for Simplex and Medium; Kafka request/response for Ultimo |
+| Released version | 2.0.0, 2026-12-27 (approved by PP) |
+| Released milestone | Milestone 2, due 2027-01-13 18:00 |
+| Previous version | 1.0.0 for Milestone 1, due 2026-12-04 18:00 |
+| Contract 1.0.0 due | 2026-11-20 18:00 (TW-S06: Friday of week N-2) |
+| Contract 2.0.0 due | 2027-01-01 18:00. Squad merge target 2026-12-30 18:00 |
+| Partner level definitions | REST with partner authentication for Simplex and Medium; Kafka request/response for Ultimo |
+
+## Milestone 2 contract guide
+
+The [T138 integration task](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/271) records the owner confirmations and PP approval. Each document distinguishes implemented operations from planned ones. The partner matching tables below record the 1.0.0 agreement.
+
+| Owner task | CP frontend and internal events | Source |
+|---|---|---|
+| T95 | [Room search](cp-provided/06-room-search-frontend.md), [notifications](cp-provided/07-notifications.md) and [gateway](cp-provided/08-api-gateway.md) | [#8](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/8), [#9](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/9), [#11](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/11), [#12](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/12), [#13](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/13), [#15](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/15), [#17](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/17), [#18](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/18), [#20](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/20), [#22](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/22) |
+| T108 | [Identity, registration and account lock events](cp-provided/10-identity.md) | [#14](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/14), [#19](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/19), [#21](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/21) |
+| T118 | [Reviews and stay eligibility](cp-provided/05-review-frontend-and-events.md) | [#5](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/5), [#7](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/7), [#12](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/12) |
+| T127 | [Order checkout, cancellation and refunds](cp-provided/09-order-checkout.md) | [#10](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/10), [#17](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/17) |
+| T136 | [Premium membership and event suggestions](cp-provided/04-premium-membership-and-events.md) | [#4](https://github.com/RMIT-Squad-9-System-Architecture/squad-9-room-scanner-api-contract/pull/4) |
+
+### How the contracts fit together
+
+- Identity publishes `cp.account.registered` and [account lock events](cp-provided/10-identity.md#52-cpaccountlocked). Both the Identity and [Notification](cp-provided/07-notifications.md#42-cpaccountlocked) examples include `customerId` and a one-time `token` in `resetUrl`. The example hosts vary by environment. Notification uses the supplied URL. In-app `linkUrl` is a frontend path.
+- Premium publishes [membership changes](cp-provided/04-premium-membership-and-events.md#51-cpmembershipchanged) for Order pricing and [notification requests](cp-provided/07-notifications.md#44-cpnotificationrequested) for Notification.
+- Review publishes [`cp.review.created`](cp-provided/05-review-frontend-and-events.md#51-cpreviewcreated) and [`cp.review.archived`](cp-provided/05-review-frontend-and-events.md#52-cpreviewarchived). Order reads them for the booking groups.
+- Order publishes `cp.order.outcome`. Notification reads it for the booking emails and the cancellation notice. Review reads it too: it records a confirmed partner stay when `squadCode` identifies a room owner other than `SQUAD-9`. A cancellation removes the stay by `orderId`. See [order outcomes](cp-provided/07-notifications.md#43-cporderoutcome).
+
+### Booking integration
+
+For Squad 9 rooms, [T128](cp-provided/09-order-checkout.md#t128-delivery-and-refund-ownership) adopts the Ultimo transport and payment mode early under [decision #261](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-master/issues/261). Quote, create and cancel use Kafka request and response pairs. PP publishes booking outcomes on `rs.booking.outcome`.
+
+Two other interactions with PP also use Kafka early: [room search](cp-provided/06-room-search-frontend.md#5-kafka-topics-of-search-service) (T154, PP-API-02 to PP-API-05, `rs.search.*`) and the [stay check for reviews](cp-provided/05-review-frontend-and-events.md) (PP-API-10, `rs.booking.eligibility.*`).
+
+Two operations stay on REST: the city list (PP-API-01) and the booking status (PP-API-09). CP uses PP-API-09 only to reconcile a known booking ID. PP-API-09 is not available yet: PP plans it for its Sprint 6, so CP cannot reconcile over REST until then. For the interactions that use Kafka, the REST operations in the matching tables are not fallback routes.
+
+CP sends `ESCROW`. Before a booking exists, CP refunds a captured payment in two cases:
+
+- PP definitively rejects the create request.
+- The payment was captured after the quote expired. CP then sends no create request to PP and records `QUOTE_EXPIRED` itself (K67, see [T126 mock failure and replay rules](cp-provided/09-order-checkout.md#t126-mock-failure-and-replay-rules)).
+
+A timeout alone never triggers a refund. Once PP creates a booking, PP owns the refund. CP reports the result through [order outcomes](cp-provided/07-notifications.md#43-cporderoutcome). A `CONFIRMED` event requires the owning `squadCode`, `provider` and `branch` with `city.timeZone`. Cross-squad PMS bookings use `OWNER_COLLECTED` under the [PMS draft](pp-provided/04-cross-ecosystem-pms.md).
 
 ## How this repository is organised
 
@@ -21,10 +56,11 @@ Each team writes two kinds of documents.
 |---|---|---|---|
 | [00-conventions.md](00-conventions.md) | Base URLs, authentication, data formats, pagination, errors, idempotency, Kafka envelope and retry | CP | Agreed by PP |
 | [01-shared-types.md](01-shared-types.md) | Enumerations and shared objects | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
-| [02-kafka-topics.md](02-kafka-topics.md) | Every Kafka topic used at Ultimo | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
+| [02-kafka-topics.md](02-kafka-topics.md) | Partner Kafka topics, including those used early for booking (T128), room search (T154) and the stay check for reviews. CP internal topics are documented in the owner sections above | CP, PP additions | Agreed by PP; PP additions agreed by CP in 1.0.0 |
 | [03-quality-attributes.md](03-quality-attributes.md) | How the contract supports maintainability, scalability, performance, security, resilience and extensibility; partner rate limits | PP | Agreed by CP in 1.0.0 |
 | [04-pp-review-of-cp-draft.md](04-pp-review-of-cp-draft.md) | PP's review items on version 0.1.0 and the full-marks checklist | PP | Answered by CP in 1.0.0 (R-01 to R-12) |
-| [cp-provided/](cp-provided/) | APIs CP provides to PP | CP | Draft, matched by PP |
+| [cp-provided/](cp-provided/) | Partner APIs (01–03) | CP | Matched by PP in 1.0.0 |
+| [cp-provided/](cp-provided/) | CP frontend and internal events (04–10) | CP | Released in 2.0.0, approved by PP |
 | [cp-expected/](cp-expected/) | APIs CP expects from PP | CP | Matched or changed, see below |
 | [pp-provided/](pp-provided/) | APIs PP provides to CP | PP | Provided |
 | [pp-expected/](pp-expected/) | APIs PP expects from CP | PP | Expected, matched against cp-provided |
@@ -142,3 +178,4 @@ Statuses are PP's proposal and become final when a CP reviewer approves the pull
 | 0.2.1 (draft) | 2026-11-24 | PP-API-13 revised after Forum Discussion 02: CP connects to the PMS directly to read and book partner rooms; `origin` no longer added to PP responses. City list cached in memory instead of Redis (search pages stay in Redis). Extensibility example in `03-quality-attributes.md` aligned with the PMS change. Pending CP review |
 | 1.0.0 | 2026-11-25 | CP answers PP's review of 0.1.0 (R-01 to R-12) and includes PP's draft 0.2.1 with the changes both teams agreed on 24/11 (X1 to X11): escrow only at Ultimo, released on the check-in day; PayPal as the payment gateway; room images and logos at public URLs that do not expire; the 12 squad cities; the `Origin` type moved to the PMS contract; Kafka topics named by their owner on one broker; search and gateway changes; review shard key `providerId`; event suggestion changes; partner rate limits on both sides. The README names Squad 10 as the PMS partner, and `pp-provided/04-cross-ecosystem-pms.md` records the squad's PMS positions, pending Squad 10, with CP answering the PMS on ratings and reviews and refunding its own captures for partner-room bookings. On 28/11 CP answered PP's PQ-57 and the quota part of PQ-53: PP-API-01 returns `LOCATIONS_UNAVAILABLE` (503); each service has its own Kafka user over TLS; the producer quotas of all PP users add up to at most 5 MiB per second and those of all CP users to at most 1 MiB per second, on every topic. On 29/11 `customer.email` in EXP-PP-06 allows any format for SSO customers, whose email CP does not validate (CP-REG-U02). Also on 29/11, CP proposes that `ALL` in EXP-PP-02 and PP-API-02 needs every selected amenity on one room listing, the rule Squad 9 proposed to Squad 10 for the PMS search (pms-master PR #5); pending PP's confirmation |
 | 1.0.1 (draft) | 2026-12-21 | `pp-provided/04-cross-ecosystem-pms.md` aligned with the PMS contract in `pms-master` (parts 1 to 5): every PMS booking is `OWNER_COLLECTED` (the `PARTNER_COLLECTED` position and CP's refund of its own capture removed); PP is the owner that answers quote, create and cancel with a payment link and refunds; PMS-API-16 added for partner ratings; the `Origin` example replaced by `ListingAck`; PMS envelope and enumeration extensions noted in `00-conventions.md` and `01-shared-types.md`. Pending CP review |
+| 2.0.0 | 2026-12-27 | Integrates CP frontend routes and internal events from T95, T108, T118, T127 and T136. Documents the early use of Kafka for booking, room search and the stay check for reviews, and refund ownership, for Squad 9. The city list (PP-API-01) and the booking status (PP-API-09) stay on REST. The 1.0.1 PMS draft remains subject to CP review. Approved by PP on 2026-12-27 |
