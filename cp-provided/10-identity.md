@@ -257,19 +257,22 @@ Set-Cookie: cp_sso=<opaque-state>; Path=/api/identity/sso; Max-Age=900; Secure; 
 Location: https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=CLIENT_ID&scope=openid%20email&redirect_uri=https%3A%2F%2Fapi-cp.roomscanner.me%2Fapi%2Fidentity%2Fsso%2Fgoogle%2Fcallback&state=STATE&nonce=NONCE&code_challenge=CHALLENGE&code_challenge_method=S256
 ```
 
-No application session cookie is issued at initiation. Proposed `503 GOOGLE_UNAVAILABLE` for an unavailable Google integration, with `retryable: true`. A gateway `429` still takes precedence if the route limit is reached.
+No application session cookie is issued at initiation. Because this endpoint is opened as a full-page browser navigation, failures redirect `302 Found` (`Cache-Control: no-store`) to the configured trusted CP frontend origin at `/sign-in?ssoError=<code>` using only an allowlisted code (never echoing secrets, exception messages, or caller-supplied redirect origins): `GOOGLE_UNAVAILABLE` when Google SSO is disabled, unconfigured, or circuit-broken, and `SERVICE_UNAVAILABLE` when Identity Cache or an internal dependency fails. `cp_sso` is not cleared on initiation failure. A gateway `429` still takes precedence if the route limit is reached.
 
 ### 4.2 GET /api/identity/sso/google/callback
 
 The browser carries `cp_sso`. Query `state` is a required nonempty opaque string matching the cookie and its lifetime. Google returns either `code` (required nonempty opaque string on success) or `error` (nonempty string on denial/failure). `error_description`, if present, is informational and is never echoed. There is no request body. Identity exchanges a valid code, verifies the provider ID token and correlates the request to the original flow. Google `sub` is the account lookup key.
 
+Because Google redirects the browser directly to this endpoint as a full-page navigation, every callback failure clears `cp_sso` (`Max-Age=0`) and redirects `302 Found` (`Cache-Control: no-store`) to the configured trusted CP frontend origin at `/sign-in?ssoError=<code>` using only an allowlisted code (never returning raw JSON or echoing provider details, stack traces, or lock timestamps):
+
 | Outcome | Proposed response | Side effect |
 |---|---|---|
-| Known Google identity | `302` to the CP frontend root | Issue application access and refresh cookies, clear `cp_sso`. Frontend restores from `GET /me` |
-| New Google identity | `302` to `/sign-up/google` on the CP frontend | Save the verified pending identity for 15 minutes and replace `cp_sso` for that flow. No access or refresh cookie is issued |
-| Provider denial with valid state | `302` to `/sign-in?ssoError=GOOGLE_SIGN_IN_CANCELLED` | Clear `cp_sso`. The frontend can offer another sign-in attempt |
-| State missing, expired, mismatched, or code/ID token invalid | `400 SSO_CALLBACK_INVALID` | Stop the flow. The browser starts a new Google sign-in |
-| Provider service or Identity dependency unavailable | `503 GOOGLE_UNAVAILABLE` for Google, `503 SERVICE_UNAVAILABLE` for Identity dependencies | Retryable. A new browser flow is needed if the code is spent or the cookie expired |
+| Known Google identity | `302` (`Cache-Control: no-store`) to the CP frontend root | Issue application access and refresh cookies, clear `cp_sso`. Frontend restores from `GET /me` |
+| New Google identity | `302` (`Cache-Control: no-store`) to `/sign-up/google` on the CP frontend | Save the verified pending identity for 15 minutes and replace `cp_sso` for that flow. No access or refresh cookie is issued |
+| Provider denial with valid state | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=GOOGLE_SIGN_IN_CANCELLED` | Clear `cp_sso`. Never echo `error_description`. The frontend can offer another sign-in attempt |
+| State missing, expired, mismatched, or code/ID token invalid | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=SSO_CALLBACK_INVALID` | Clear `cp_sso` and stop the flow. The browser starts a new Google sign-in |
+| Existing SSO account is currently locked | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=ACCOUNT_LOCKED` | Clear `cp_sso`. Do not place `lockedUntil` or account details in the redirect URL |
+| Provider service or Identity dependency unavailable | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=GOOGLE_UNAVAILABLE` (Google) or `/sign-in?ssoError=SERVICE_UNAVAILABLE` (Identity dependencies / unexpected error) | Clear `cp_sso`. A new browser flow is needed if the code is spent or the cookie expired |
 
 Example of the new-customer redirect. The destination is a configured CP frontend origin and receives no Google code or token.
 
@@ -487,7 +490,7 @@ Record key `a8f3c1d7-6e2b-4a9c-b4e1-7d5f2c8a3b62`. Value example.
 | Directory and account shards | On `main`, routing reads the directory directly and an unavailable shard affects only accounts mapped to it. PR-only (`T112-A` `#84`): Redis cached routes keep warm lookups serving during a directory outage, and independent per-shard circuit breakers isolate a failing shard |
 | Identity Cache | Merged on `main` (T109 `#66`): failed-login counter (`identity:login:fail:*`) fails closed (`503 SERVICE_UNAVAILABLE`, no session issued). PR-only (`T112-A` `#84`): missing/unavailable shard-route hints fall back to `identity_directory` |
 | Dedicated token-revocation store | Merged on `main` (T109 `#66`): checked authenticated requests and logout (`DELETE /sessions/current`) fail closed with `503 AUTH_STATE_UNAVAILABLE`; logout preserves cookies for retry |
-| Google or object storage (PR-only) | Google failure (`T112-C` `#86`) affects SSO only (`503 GOOGLE_UNAVAILABLE`). Avatar store failure (`T110-C` `#81`; live R2 env vars pre-wired in `#103`) affects avatar upload/read only (`503 SERVICE_UNAVAILABLE`) |
+| Google or object storage (PR-only) | Google failure (`T112-C` `#86`) affects SSO only (`302` to `/sign-in?ssoError=GOOGLE_UNAVAILABLE` on `GET /sso/google` and `/callback`, clearing `cp_sso` on callback). Avatar store failure (`T110-C` `#81`; live R2 env vars pre-wired in `#103`) affects avatar upload/read only (`503 SERVICE_UNAVAILABLE`) |
 | Kafka, Notification or SMTP | Account and link changes rely on the shard outbox. See §5.3 for delivery and recovery |
 
 ## 7. Changes from 1.0.0
@@ -526,7 +529,7 @@ Contract 1.0.0 contains no identity-owned HTTP interface or Kafka topic. Its SSO
 | T109 and Gateway | **Closed on `main` (`#66`, `#67`, `#98`, `#104`):** `revoked:{jti}` uses `exp + 60s` matching Nimbus clock skew; logout returns `503 AUTH_STATE_UNAVAILABLE` preserving cookies; live config enforces JWE-only (`ACCEPT_PLAIN_JWS=false`); `PhoneNumber.parse` enforces 8–15 digits + libphonenumber calling codes + `< 13` national digits (frontend aligned in PR `#76`); Gateway sign-in breaker is merged (`T157`) |
 | T109 and Notification | **Closed on `main` (`#66`, contract `#15` & `#19`):** `POST /password-resets` returns `204`; `AccountLockedEventPublisher` sets `correlationId = reset token UUID` and emits `resetUrl` with both `customerId` and `token`, matching Notifications §4.2 and `AccountLockedListener` |
 | T110 and frontend | **PR-only (`#79–#82`):** Review & merge customer `GET /me` additions (`birthday`/`passportNumber`), `PUT /me` cross-shard migration, and `PUT`/`GET /me/avatar` (5 MiB JPEG/PNG/WebP -> EXIF-oriented 256×256 WebP in private S3/R2) |
-| T112 and frontend | **PR-only (`#84–#87`, `#89`):** Review & merge Redis route cache, per-shard DB breakers, rotating `cp_refresh` (`sid`), Google OIDC (`idp.provider = "GOOGLE"`, `/sign-up/google`, `/sign-in?ssoError=GOOGLE_SIGN_IN_CANCELLED`), frontend single-flight refresh & logout preflight, and expired `PENDING` registration recovery |
+| T112 and frontend | **PR-only (`#84–#87`, `#89`):** Review & merge Redis route cache, per-shard DB breakers, rotating `cp_refresh` (`sid`), Google OIDC (`idp.provider = "GOOGLE"`, `/sign-up/google`, `/sign-in?ssoError=<code>` navigation failure redirects), frontend single-flight refresh & logout preflight, and expired `PENDING` registration recovery |
 
 ### Sources
 
