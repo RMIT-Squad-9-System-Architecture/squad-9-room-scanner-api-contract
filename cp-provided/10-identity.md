@@ -24,13 +24,14 @@ The browser uses credentialed requests from the CP frontend origin. The gateway 
 | GET | `/api/identity/sso/google` | Public, skips cookie | — | PR-only §4.1 (T112 `#86`/`#87`, not merged on `main`) |
 | GET | `/api/identity/sso/google/callback` | Public, skips cookie, needs OAuth state cookie | — | PR-only §4.2 (T112 `#86`/`#87`, not merged on `main`) |
 | POST | `/api/identity/sso/google/registrations` | Public, skips cookie, needs pending SSO cookie | Yes | PR-only §4.3 (T112 `#86`/`#87`, not merged on `main`) |
+| POST | `/api/identity/sso/google/links` | Public, skips cookie, needs pending SSO link cookie | Yes | PR-only §4.9 (T163 Part 2; requires matching public `AccessRule` in gateway PR) |
 | POST | `/api/identity/sessions/refresh` | Public, skips access cookie, needs refresh cookie | Yes | PR-only §4.4 (T112 `#85`/`#87`, not merged on `main`) |
 | POST | `/api/identity/password-resets` | Public, checks cookie | Yes | Merged on `main` §4.5 (T109 backend `#66` merged; refresh revoke-all PR-only in T112 `#85`; frontend UI in PR `#76`) |
 | PUT | `/api/identity/me` | Session, owning customer | Yes | PR-only §4.6 (T110 `#79`/`#80`/`#82`, not merged on `main`) |
 | PUT | `/api/identity/me/avatar` | Session, owning customer | Yes | PR-only §4.7 (T110 `#81`/`#82`, not merged on `main`; live R2 env vars pre-wired on `main` via `#103`) |
 | GET | `/api/identity/me/avatar` | Session, owning customer | — | PR-only §4.8 (T110 `#81`/`#82`, not merged on `main`) |
 
-The gateway already lists all public routes above in `AccessRule.java`. A gateway access rule alone does not establish that a PR-only service route is merged on `main`.
+The gateway already lists the T106/T109/T110/T112 public routes above in `AccessRule.java`; `POST /api/identity/sso/google/links` (T163 Part 2) requires adding the corresponding `PUBLIC`/`IGNORED`/`SIGN_IN` rule in `gateway/src/main/java/com/roomscanner/cp/gateway/AccessRule.java`. A gateway access rule alone does not establish that a PR-only service route is merged on `main`.
 
 Requests with JSON bodies use `Content-Type: application/json`. UUIDs are strings, dates are ISO local dates and timestamps are UTC. Response fields shown are present unless marked optional. Errors follow the shared envelope. The gateway supplies `X-Request-Id` and passes it through as `requestId`. Identity generates a UUID when called directly without the header. `details` is omitted when empty. `INVALID_INPUT` uses field names as keys and human-readable strings as values when field validation produces details.
 
@@ -70,7 +71,7 @@ Identity has no implemented `Idempotency-Key` cache. Its operation-specific repe
 | Access token in `cp_access` | Compact JWE (`alg: dir`, `enc: A256GCM`, `cty: JWT`) wrapping compact RS256 JWS (RSA-2048 signing, `typ: JWT`, no `kid`). Only Identity holds the signing private key. Checked-in live manifests enforce JWE-only (`ACCEPT_PLAIN_JWS=false`) | T110 `#79/#80` reissues `cp_access` with remaining lifetime on `PUT /me`; T112 `#85/#86` adds `sid` and `idp` claims |
 | `cp_access` cookie | Host-only, `HttpOnly; Secure; SameSite=Strict; Path=/`. `Max-Age=870` with the default token lifetime of 900 seconds. `Secure` defaults to true | Same attributes and 30-second margin before expiry. A T110 profile reissue uses the remaining lifetime (`remaining - 30s` if `> 30s`, else `remaining`; omitted if `<= 0`) |
 | `cp_refresh` cookie | Cleared on logout (`Path=/api/identity/sessions/refresh; Max-Age=0`) | PR-only (T112-B `#85`): host-only, `HttpOnly; Secure; SameSite=Strict; Path=/api/identity/sessions/refresh; Max-Age=604800`. Holds `<customerId>.<secret>`; server stores only the SHA-256 hash of `<secret>` |
-| `cp_sso` cookie | Not on `main` | PR-only (T112-C `#86`): host-only, `HttpOnly; Secure; SameSite=Lax; Path=/api/identity/sso; Max-Age=900`. Compact JWE (`dir`/`A256GCM`) protecting Google `AUTH` state, nonce and PKCE verifier, or `PENDING_REG` state for 15 minutes |
+| `cp_sso` cookie | Not on `main` | PR-only (T112-C `#86`, T163 Part 2): host-only, `HttpOnly; Secure; SameSite=Lax; Path=/api/identity/sso; Max-Age=900`. Compact JWE (`dir`/`A256GCM`) protecting phase-isolated Google `AUTH` state/nonce/PKCE verifier, `PENDING_REG` state (§4.3), or `PENDING_LINK` state (§4.9) for 15 minutes |
 
 The browser handles the cookies. JavaScript stores the account summary and sends credentialed requests. Session responses put the access and refresh credentials in `Set-Cookie`, with no token field in the JSON.
 
@@ -268,11 +269,14 @@ Because Google redirects the browser directly to this endpoint as a full-page na
 | Outcome | Proposed response | Side effect |
 |---|---|---|
 | Known Google identity | `302` (`Cache-Control: no-store`) to the CP frontend root | Issue application access and refresh cookies, clear `cp_sso`. Frontend restores from `GET /me` |
-| New Google identity | `302` (`Cache-Control: no-store`) to `/sign-up/google` on the CP frontend | Save the verified pending identity for 15 minutes and replace `cp_sso` for that flow. No access or refresh cookie is issued |
+| New Google identity (unregistered email) | `302` (`Cache-Control: no-store`) to `/sign-up/google` on the CP frontend | Save the verified pending identity for 15 minutes and replace `cp_sso` (`PENDING_REG`) for that flow. No access or refresh cookie is issued |
+| Unknown Google `sub` matching an active local customer account's verified email (T163 Part 2) | `302` (`Cache-Control: no-store`) to `/sign-in?ssoLink=1` on the CP frontend | Save verified pending link state for 15 minutes and replace `cp_sso` (`PENDING_LINK`). No email/PII in URL, no auto-linking, and no session cookies until explicit password confirmation on §4.9 |
+| Unknown Google `sub` matching an unactivated local account (`PENDING_ACTIVATION`, T163 Part 2) | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=ACCOUNT_NOT_ACTIVATED` | Clear `cp_sso` and create no pending link state. Unactivated accounts are never linked |
+| Unknown Google `sub` matching a non-linkable existing account (T163 Part 1, or SSO-only / admin / local account already linked to another Google `sub`) | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=EMAIL_ALREADY_REGISTERED` | Clear `cp_sso` and create no pending state. No PII in URL and no auto-linking |
 | Provider denial with valid state | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=GOOGLE_SIGN_IN_CANCELLED` | Clear `cp_sso`. Never echo `error_description`. The frontend can offer another sign-in attempt |
 | State missing, expired, mismatched, or code/ID token invalid | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=SSO_CALLBACK_INVALID` | Clear `cp_sso` and stop the flow. The browser starts a new Google sign-in |
-| Existing SSO account is currently locked | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=ACCOUNT_LOCKED` | Clear `cp_sso`. Do not place `lockedUntil` or account details in the redirect URL |
-| Provider service or Identity dependency unavailable | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=GOOGLE_UNAVAILABLE` (Google) or `/sign-in?ssoError=SERVICE_UNAVAILABLE` (Identity dependencies / unexpected error) | Clear `cp_sso`. A new browser flow is needed if the code is spent or the cookie expired |
+| Existing SSO or local account is currently locked | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=ACCOUNT_LOCKED` | Clear `cp_sso`. Locked accounts cannot sign in or be linked; do not place `lockedUntil` or account details in the redirect URL |
+| Provider service or Identity dependency unavailable (including unconfirmed `PENDING` registration hold) | `302` (`Cache-Control: no-store`) to `/sign-in?ssoError=GOOGLE_UNAVAILABLE` (Google) or `/sign-in?ssoError=SERVICE_UNAVAILABLE` (Identity dependencies / unexpected error) | Clear `cp_sso`. A new browser flow is needed if the code is spent or the cookie expired |
 
 Example of the new-customer redirect. The destination is a configured CP frontend origin and receives no Google code or token.
 
@@ -284,7 +288,7 @@ Set-Cookie: cp_sso=<opaque-pending-state>; Path=/api/identity/sso; Max-Age=900; 
 
 ### 4.3 POST /api/identity/sso/google/registrations
 
-The pending `cp_sso` cookie and server-side pending Google data identify the verified user. The JSON body requires `phone` (string), `countryCode` (alpha-2 string) and `birthday` (ISO date string). `passportNumber` (string or null) is optional. Use §3.2 validation for those fields, always subject to any updated phone validation. Email and `sub` come from verified Google data. Local email format rules and local password fields do not apply. Email still has to fit storage and pass global uniqueness. There is no account linking.
+The pending `cp_sso` cookie and server-side pending Google data identify the verified user. The JSON body requires `phone` (string), `countryCode` (alpha-2 string) and `birthday` (ISO date string). `passportNumber` (string or null) is optional. Use §3.2 validation for those fields, always subject to any updated phone validation. Email and `sub` come from verified Google data. Local email format rules and local password fields do not apply. Email still has to fit storage and pass global uniqueness. Existing active local customer accounts with a matching verified Google email use explicit password-confirmed linking in §4.9 instead of this registration endpoint; Google-only accounts created here still cannot set or sign in with a password (CP-REG-U03).
 
 ```json
 {"phone":"+84901234567","countryCode":"VN","birthday":"1998-04-18"}
@@ -399,6 +403,28 @@ Cache-Control: private, no-store
 
 <WebP bytes>
 ```
+
+### 4.9 POST /api/identity/sso/google/links
+
+Password-confirmed Google account linking for an active local customer account whose canonical email matched a verified Google callback (§4.2, T163 Part 2, Decisions Log K103). Requires the browser-bound `PENDING_LINK` `cp_sso` cookie (`Path=/api/identity/sso`, 15-minute expiry) and gateway CSRF (`X-XSRF-TOKEN`); the gateway ignores any stale `cp_access` cookie on this path (`Cookie.IGNORED`, `RateLimitRule.SIGN_IN`).
+
+```json
+{"password":"Example#2026"}
+```
+
+Identity revalidates that the pending link has not expired, that the target account is still an active `LOCAL` customer account owning the verified email, and that neither the account nor the Google `sub` has been linked to a conflicting identity. It checks the supplied password against the account's bcrypt hash using the exact same shared failure counter and 5-attempt 15-minute lock + `cp.account.locked` reset-email policy as §3.5. An unactivated (`PENDING_ACTIVATION`) or locked account is never linked.
+
+On success, Identity atomically binds the Google `sub` globally and on the account's shard (`sso_identity`), clears `cp_sso`, deletes the pending link state, and returns `200 OK` with the §3.5 session summary plus `cp_access` (carrying `sid` and `idp`) and `SessionType.SSO` `cp_refresh`. From then on, both Google sign-in and password sign-in open the same account. The account remains `LOCAL` (retaining its password, password reset in §4.5, and local email changes in §4.6), while refresh (§4.4), sign-out (§3.6), and cross-shard moves (§4.6) preserve the `idp` claim for Google sessions. Google-only accounts created via §4.3 still cannot set or sign in with a password (CP-REG-U03).
+
+| HTTP | Code | Side effect & meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | Blank or missing `password` (`details.password`). Keeps `cp_sso` intact for retry |
+| 401 | `INVALID_CREDENTIALS` | Wrong password (increments the shared login failure counter). Keeps `cp_sso` intact for retry |
+| 403 | `ACCOUNT_NOT_ACTIVATED` | Target local account is awaiting email activation. Clears `cp_sso` and deletes pending state |
+| 409 | `SSO_ALREADY_REGISTERED` | Google `sub` is already bound to another account, or this local account is already linked to another Google `sub`. Clears `cp_sso` and deletes pending state |
+| 410 | `SSO_LINK_EXPIRED` | Missing, wrong-phase, or expired `cp_sso` / pending link state (15 minutes), or the account no longer owns the verified email. Clears `cp_sso` |
+| 423 | `ACCOUNT_LOCKED` | Account is locked or this wrong password triggered the 5th failure in 60 seconds (`details.lockedUntil`). Clears `cp_sso` and deletes pending state |
+| 503 | `SERVICE_UNAVAILABLE` | Required store or concurrent migration/reservation coordination is temporarily unavailable (`retryable: true`). Keeps `cp_sso` intact for retry |
 
 ## 5. Identity-produced Kafka events
 
