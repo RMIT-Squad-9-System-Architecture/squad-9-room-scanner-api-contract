@@ -1,17 +1,17 @@
 # Order checkout for the CP frontend
 
-Draft for API contract 2.0.0 · T127 · Dat Tran Van. The first three operations match [T126 PR #45](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/pull/45) at `d9eed5d`. The partner interfaces below also cover planned integrations.
+API contract 2.0.0 · T127 · Dat Tran Van. The six customer routes below reflect [order-service at dd24cd9](https://github.com/RMIT-Squad-9-System-Architecture/cps-customer-portal-code/tree/dd24cd9/services/order). Availability of the cancellation button depends on the frontend release.
 
-The [gateway](08-api-gateway.md) supplies the customer identity. T126 reads a principal. Validation of the cp_access session and CUSTOMER role is planned for all six routes. Never take customerId from the browser body. IDs are UUIDs and timestamps are UTC instants.
+The [gateway](08-api-gateway.md) routes requests to order-service. On all six routes, order-service validates the access token in the `cp_access` cookie and requires the `CUSTOMER` role. It reads the customer ID from the authenticated principal. Never take customerId from the browser body. IDs are UUIDs and timestamps are UTC instants.
 
 | Route | Status in Milestone 2 | Success |
 |---|---|---|
-| POST /api/order/quotes | T126 | 200 |
-| POST /api/order/orders | T126 | 200 |
-| POST /api/order/orders/{orderId}/capture | T126 | 200 |
-| GET /api/order/orders | Planned for T129 | 200 |
-| GET /api/order/orders/{orderId} | Planned for T129 | 200 |
-| POST /api/order/orders/{orderId}/cancellation | Planned for T129 | 202 pending or 200 already cancelled |
+| POST /api/order/quotes | Implemented | 200 |
+| POST /api/order/orders | Implemented | 200 |
+| POST /api/order/orders/{orderId}/capture | Implemented | 200 |
+| GET /api/order/orders | Implemented | 200 |
+| GET /api/order/orders/{orderId} | Implemented | 200 |
+| POST /api/order/orders/{orderId}/cancellation | Implemented | 202 pending or 200 already cancelled |
 
 ## POST /api/order/quotes
 
@@ -68,9 +68,9 @@ After approval, use the CP orderId in the path with no request body. The service
 | CREATING, AUTHORIZING, AUTHORIZED, CAPTURING, PAID, REFUND_REQUIRED | Internal progress states. A repeated start may expose an intermediate snapshot. PAID alone does not confirm a booking. Resume the same checkout. |
 | PAYMENT_FAILED, REFUND_FAILED | Stored failures surface as HTTP errors through checkFailure, including 409 for an expired unpaid quote and 422 for definitive payment or refund failures. |
 
-T126 has no GET order endpoint or CP-API-04 receiver. Its capture response cannot tell the browser whether a receptionist later confirms or cancels the stay. The [notification contract](07-notifications.md#43-cporderoutcome) describes the planned confirmation email and cancellation notice. T126 does not emit CONFIRMED or CANCELLED.
+The capture response does not predict the receptionist’s decision. Read [order detail](#get-apiorderordersorderid) for the current status. Order-service publishes `CONFIRMED` and `CANCELLED` on [cp.order.outcome](07-notifications.md#43-cporderoutcome). It defers confirmation until provider and branch details are available.
 
-## GET /api/order/orders (planned)
+## GET /api/order/orders
 
 No parameters or request body. Return only the session customer's bookings. Each array contains order summaries. Empty groups are empty arrays. Use the branch checkout date and the customer's provider review replica to classify stays.
 
@@ -103,7 +103,7 @@ Example 200. Errors include UNAUTHENTICATED and FORBIDDEN.
 }
 ```
 
-## GET /api/order/orders/{orderId} (planned)
+## GET /api/order/orders/{orderId}
 
 Send the CP orderId in the path, no body. Reload this resource after returning from PayPal. Reading never initiates a capture. Return the summary fields plus bookingId, capturedAt, rejectionCode, cancellationErrorCode and the nullable cancelledBy, reason and releasedQuantity from [BookingOutcome](02-booking-outcomes.md). roomName may be null when unknown. bookingId, capturedAt, rejectionCode and funds are nullable until applicable. See [funds fields](07-notifications.md#43-cporderoutcome). Before booking, status reflects checkout progress. Once rejected, status stays REJECTED while paymentStatus tracks the refund.
 
@@ -123,7 +123,7 @@ Example 200. Errors include INVALID_INPUT, UNAUTHENTICATED, FORBIDDEN and ORDER_
 }
 ```
 
-## POST /api/order/orders/{orderId}/cancellation (planned)
+## POST /api/order/orders/{orderId}/cancellation
 
 Send the CP orderId and a JSON object with optional reason (up to 500 characters). CP resolves bookingId and customerId. Allow PENDING_APPROVAL or CONFIRMED before check-in. Errors include INVALID_INPUT, UNAUTHENTICATED, FORBIDDEN, ORDER_NOT_FOUND, CANCELLATION_NOT_ALLOWED and CHECK_IN_REACHED.
 
@@ -149,7 +149,7 @@ After 202, poll order detail while status is CANCELLATION_REQUESTED. On a defini
 |---|---|---|---|
 | 400 | `INVALID_INPUT` | false | All · malformed fields (405 or 415 for method or media errors handled by the advice) |
 | 401 | `UNAUTHENTICATED` | false | All · missing identity |
-| 403 | `FORBIDDEN` | false | All · valid session without CUSTOMER role (planned) |
+| 403 | `FORBIDDEN` | false | All · valid session without CUSTOMER role |
 | 400 | `INVALID_DATE_RANGE` | false | Quote · not 1 to 30 nights, or PP refuses the dates, for example a check-in in the past |
 | 400 | `INVALID_QUANTITY` | false | Quote · PP refuses the number of rooms |
 | 400 | `INVALID_QUOTE_REQUEST` | false | Quote |
@@ -169,8 +169,8 @@ After 202, poll order detail while status is CANCELLATION_REQUESTED. On a defini
 | 422 | `PAYMENT_REJECTED` | false | Start or capture |
 | 503 | `CHECKOUT_UNAVAILABLE` | false | Start or capture |
 | 503 | `PAYMENT_OUTCOME_UNKNOWN` | true | Start or capture |
-| 409 | `CANCELLATION_NOT_ALLOWED` | false | Cancellation · invalid state (planned) |
-| 422 | `CHECK_IN_REACHED` | false | Cancellation (planned) |
+| 409 | `CANCELLATION_NOT_ALLOWED` | false | Cancellation · invalid state |
+| 422 | `CHECK_IN_REACHED` | false | Cancellation |
 
 Stored provider-specific 422 codes also have retryable=false. For any payment or refund 422, show the failure, retain the order reference and avoid automatic resubmission. A 422 response can carry a specific provider code such as `INSTRUMENT_DECLINED`, `AUTHORIZATION_EXPIRED`, `CAPTURE_DENIED` or `REFUND_FAILED`. The set is open. Fallback codes include PAYMENT_REJECTED, AUTHORIZATION_REJECTED, CAPTURE_REJECTED and REFUND_FAILED. A 503 CHECKOUT_UNAVAILABLE indicates missing configuration (including the T125 mock or return URLs) and has retryable=false.
 
@@ -246,9 +246,9 @@ Partner rooms follow the [PMS contract](https://github.com/RMIT-Squad-9-System-A
 
 | Area | 2.0.0 order part |
 |---|---|
-| CP frontend | Adds planned list, detail and cancellation alongside quote, start and capture. Documents session checks, guest constraints, checkout response and retry rules. |
+| CP frontend | Adds list, detail and cancellation alongside quote, start and capture. Documents session checks, guest constraints, checkout response and retry rules. |
 | Payment | Adds the CP Sandbox authorize and capture sequence, checkout states, refund progress, gateway timeout handling and service error codes listed above. |
 | Partner contract | Partner schemas remain unchanged. T128 uses Ultimo booking Kafka and ESCROW early per #261. PP owns refunds after booking creation. |
 | Booking integration | Documents the T125 mock boundary and K67 recovery rules. Existing partner paths and message names are retained. |
 | Local replicas | Adds membership and review subscriptions for pricing and booking groups. |
-| Notifications | K101 consolidates confirmation and cancellation into cp.order.outcome and adds rejection and refund updates. T126 emits only REJECTED and REFUND_UPDATED, with explicit nulls for unknown room names. CONFIRMED and CANCELLED remain planned. |
+| Notifications | K101 consolidates confirmation and cancellation into cp.order.outcome and adds rejection and refund updates. Order-service publishes CONFIRMED, CANCELLED, REJECTED and REFUND_UPDATED. Unknown room names are explicitly null on rejection or refund. |
