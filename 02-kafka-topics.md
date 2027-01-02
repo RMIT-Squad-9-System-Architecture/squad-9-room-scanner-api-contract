@@ -4,8 +4,8 @@ Status: proposed by CP, agreed by PP with the rows marked "proposed by PP". The 
 
 | Topic | Producer | Consumer | Created by | Key | Payload | API |
 |---|---|---|---|---|---|---|
-| `rs.search.providers.request` | CP | PP | PP | `cityCode` | `ProviderSearchRequest` | EXP-PP-02, PP-API-02, PP-API-03 (with `providerId`) |
-| `rs.search.providers.response` | PP | CP | CP | `cityCode` | `ProviderSearchResponse` | EXP-PP-02 |
+| `rs.search.providers.request` | CP | PP | PP | `cityCode`; `providerId` when provider details are asked without a city (2.0.0) | `ProviderSearchRequest` | EXP-PP-02, PP-API-02, PP-API-03 (with `providerId`) |
+| `rs.search.providers.response` | PP | CP | CP | As the request (2.0.0) | `ProviderSearchResponse` | EXP-PP-02 |
 | `rs.search.rooms.request` | CP | PP | PP | `providerId` | `RoomListingsRequest` | EXP-PP-03, EXP-PP-04 |
 | `rs.search.rooms.response` | PP | CP | CP | `providerId` | `RoomListingsResponse` | EXP-PP-03, EXP-PP-04 |
 | `rs.booking.quote.request` | CP | PP | PP | `roomId` | `QuoteRequest` | EXP-PP-05 |
